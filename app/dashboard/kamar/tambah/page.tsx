@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select"
 import { ChevronLeft } from "lucide-react"
 import { FasilitasSelector } from "@/components/kamar/FasilitasSelector"
+import { RoomPhotoInput } from "@/components/kamar/RoomPhotoInput"
 
 export default function TambahKamarPage() {
   return (
@@ -60,21 +61,18 @@ export default function TambahKamarPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="size">Ukuran Kamar (Opsional)</Label>
-            <Input id="size" name="size" placeholder="Contoh: 3x4 meter" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="photo">Foto Kamar (Opsional)</Label>
-            <Input id="photo" name="photo" type="file" accept="image/*" />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="size">Ukuran Kamar (Opsional)</Label>
+          <Input id="size" name="size" placeholder="Contoh: 3x4 meter" />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="description">Deskripsi</Label>
           <Textarea id="description" name="description" placeholder="Catatan tambahan tentang kamar ini..." />
         </div>
+
+        {/* Komponen Unggah & Optimasi Foto Kamar */}
+        <RoomPhotoInput />
 
         {/* Fasilitas & Inventaris Kamar */}
         <FasilitasSelector />

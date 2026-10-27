@@ -17,6 +17,7 @@ import {
 import { ChevronLeft } from "lucide-react"
 import { redirect } from "next/navigation"
 import { FasilitasSelector } from "@/components/kamar/FasilitasSelector"
+import { RoomPhotoInput } from "@/components/kamar/RoomPhotoInput"
 
 interface EditKamarPageProps {
   params: Promise<{ id: string }>
@@ -47,8 +48,6 @@ export default async function EditKamarPage({ params }: EditKamarPageProps) {
       </div>
 
       <form action={editRoomWithId} className="space-y-6 bg-card p-6 border rounded-lg shadow-sm">
-        <input type="hidden" name="existingPhoto" value={room.photos?.[0] || ""} />
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="number">Nomor Kamar</Label>
@@ -80,26 +79,18 @@ export default async function EditKamarPage({ params }: EditKamarPageProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="size">Ukuran Kamar (Opsional)</Label>
-            <Input id="size" name="size" defaultValue={room.size || ""} placeholder="Contoh: 3x4 meter" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="photo">Foto Kamar (Ubah Baru)</Label>
-            <Input id="photo" name="photo" type="file" accept="image/*" />
-            {room.photos?.[0] && (
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                Foto saat ini: <a href={room.photos[0]} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">Lihat Foto</a>
-              </p>
-            )}
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="size">Ukuran Kamar (Opsional)</Label>
+          <Input id="size" name="size" defaultValue={room.size || ""} placeholder="Contoh: 3x4 meter" />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="description">Deskripsi</Label>
           <Textarea id="description" name="description" defaultValue={room.description || ""} placeholder="Catatan tambahan tentang kamar ini..." />
         </div>
+
+        {/* Komponen Unggah & Optimasi Foto Kamar */}
+        <RoomPhotoInput initialPhoto={room.photos?.[0]} />
 
         {/* Fasilitas & Inventaris Kamar */}
         <FasilitasSelector initialFacilities={initialFacilities} />

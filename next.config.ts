@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
+    "koswati.web.id",
+    "*.koswati.web.id",
     "subincandescent-arnoldo-enormously.ngrok-free.dev",
     "*.ngrok-free.dev",
     "*.ngrok-free.app",
@@ -12,7 +14,10 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     serverActions: {
+      bodySizeLimit: "10mb",
       allowedOrigins: [
+        "koswati.web.id",
+        "*.koswati.web.id",
         "subincandescent-arnoldo-enormously.ngrok-free.dev",
         "*.ngrok-free.dev",
         "*.ngrok-free.app",

@@ -1,9 +1,7 @@
 import Link from "next/link"
 import { getAllRooms } from "@/src/repositories/kamar.repo"
-import { removeRoom } from "@/src/actions/kamar.action"
 import { Button } from "@/components/ui/button"
-import { SubmitButton } from "@/components/ui/submit-button"
-import { Plus, Trash2, Pencil, Eye } from "lucide-react"
+import { Plus, Pencil, Eye, AlertCircle, CheckCircle2 } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -14,12 +12,32 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { DeleteRoomButton } from "@/components/kamar/DeleteRoomButton"
 
-export default async function KamarPage() {
+interface KamarPageProps {
+  searchParams: Promise<{ error?: string; success?: string }>
+}
+
+export default async function KamarPage({ searchParams }: KamarPageProps) {
+  const { error, success } = await searchParams
   const rooms = await getAllRooms()
 
   return (
     <div className="space-y-6">
+      {/* Notifikasi Pesan Sukses atau Error */}
+      {error && (
+        <div className="bg-destructive/15 text-destructive border border-destructive/20 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{decodeURIComponent(error)}</span>
+        </div>
+      )}
+      {success && (
+        <div className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <span>{decodeURIComponent(success)}</span>
+        </div>
+      )}
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Manajemen Kamar</h1>
@@ -106,17 +124,7 @@ export default async function KamarPage() {
                         <Pencil className="h-4 w-4" />
                       </Button>
                     </Link>
-                    <form action={removeRoom.bind(null, room.id)}>
-                      <SubmitButton
-                        variant="ghost"
-                        size="icon"
-                        pendingText=""
-                        className="text-red-500 hover:text-red-600"
-                        title="Hapus Kamar"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </SubmitButton>
-                    </form>
+                    <DeleteRoomButton roomId={room.id} roomNumber={room.number} variant="icon" />
                   </TableCell>
                 </TableRow>
               ))
@@ -177,17 +185,7 @@ export default async function KamarPage() {
                     <span>Ubah</span>
                   </Button>
                 </Link>
-                <form action={removeRoom.bind(null, room.id)}>
-                  <SubmitButton
-                    variant="ghost"
-                    size="sm"
-                    pendingText=""
-                    className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 gap-1.5 h-8"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Hapus</span>
-                  </SubmitButton>
-                </form>
+                <DeleteRoomButton roomId={room.id} roomNumber={room.number} variant="card" />
               </div>
             </Card>
           ))

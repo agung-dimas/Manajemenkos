@@ -10,9 +10,9 @@ import { LandingFooter } from "@/components/landing/LandingFooter"
 import { getKostSettings } from "@/src/actions/settings.action"
 
 export const metadata: Metadata = {
-  title: "Kost Bu Wati — Hunian Kost Bersih, Nyaman & Strategis",
+  title: "Kost Bu Wati — Hunian Kost Sistem 1 Pintu Bersih, Nyaman & Privat",
   description:
-    "Katalog ketersediaan kamar kost siap huni di Kost Bu Wati. Cek kamar kosong, foto interior, fasilitas AC & kamar mandi dalam, tarif sewa bulanan, dan cara reservasi mudah.",
+    "Katalog ketersediaan kost siap huni di Kost Bu Wati dengan sistem 1 pintu (2 kamar tidur, ruang tengah, dapur dalam & kamar mandi dalam). Cek ketersediaan pintu unit, foto fasilitas, tarif sewa bulanan, dan cara reservasi mudah.",
 }
 
 // Revalidate data periodically or on demand

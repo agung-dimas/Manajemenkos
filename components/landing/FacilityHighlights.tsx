@@ -3,46 +3,45 @@ import {
   Wifi,
   ShieldCheck,
   Utensils,
-  Wind,
   Bath,
   Smartphone,
-  Sparkles,
-  Zap,
-  Clock,
+  BedDouble,
+  Home,
+  DoorClosed,
   Car
 } from "lucide-react"
 
 export function FacilityHighlights() {
   const features = [
     {
-      title: "AC & Kamar Mandi Dalam",
-      desc: "Tersedia pilihan kamar tipe Deluxe & Executive dengan pendingin udara AC sejuk dan kamar mandi pribadi.",
-      icon: Wind,
+      title: "2 Kamar Tidur per Pintu",
+      desc: "Tiap pintu menaungi 2 kamar tidur terpisah yang tenang dan nyaman, ideal dihuni 2 orang atau rekan kerja.",
+      icon: BedDouble,
     },
     {
-      title: "Internet WiFi Cepat Gratis",
-      desc: "Koneksi internet tanpa batas di seluruh area lantai 1 & 2 untuk menunjang belajar, bekerja, dan hiburan.",
-      icon: Wifi,
+      title: "Ruang Tengah Santai Privat",
+      desc: "Area tengah leluasa di dalam unit untuk ruang santai, belajar bersama, atau kumpul tanpa terganggu luar.",
+      icon: Home,
     },
     {
-      title: "Keamanan CCTV & Akses 24 Jam",
-      desc: "Pantauan kamera keamanan di titik-titik strategis dan akses gerbang 24 jam dengan kunci mandiri.",
-      icon: ShieldCheck,
-    },
-    {
-      title: "Dapur Bersama & Area Masak",
-      desc: "Fasilitas memasak praktis bersama, lengkap dengan kompor, wastafel cuci piring, dan area makan santai.",
+      title: "Dapur Pribadi Dalam Unit",
+      desc: "Meja dapur keramik dan area masak higienis di dalam pintu sendiri, bebas memasak kapan saja tanpa antre.",
       icon: Utensils,
     },
     {
-      title: "Portal Mandiri Penghuni",
-      desc: "Kemudahan cek tagihan, riwayat transaksi, kuitansi digital, dan bayar sewa online langsung dari smartphone Anda.",
-      icon: Smartphone,
+      title: "Kamar Mandi Dalam Privat",
+      desc: "Sanitasi pribadi terawat dengan bak mandi keramik dan kloset bersih di dalam setiap pintu unit.",
+      icon: Bath,
     },
     {
-      title: "Area Parkir Motor Luas & Aman",
-      desc: "Lahan parkir motor di dalam pagar kost yang terlindung dari cuaca hujan dan aman dari jalan raya.",
-      icon: Car,
+      title: "Internet WiFi Cepat Gratis",
+      desc: "Jaringan internet stabil di setiap area unit untuk menunjang aktivitas bekerja, streaming, dan belajar.",
+      icon: Wifi,
+    },
+    {
+      title: "Keamanan CCTV & Akses Bebas",
+      desc: "Pantauan kamera keamanan di area bersama dan akses gerbang dengan kunci mandiri 24 jam.",
+      icon: ShieldCheck,
     },
   ]
 
@@ -56,13 +55,13 @@ export function FacilityHighlights() {
             variant="outline"
             className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40"
           >
-            Fasilitas Kost
+            Sistem Hunian 1 Pintu
           </Badge>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-            Kenyamanan Maksimal untuk Aktivitas Anda
+            Denah Layout Seragam & Lengkap di Tiap Pintu
           </h2>
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-            Didesain khusus untuk mahasiswa dan pekerja yang membutuhkan hunian kondusif, bersih, dan praktis.
+            Dihitung per pintu unit mandiri. Nikmati kepraktisan 2 kamar tidur, ruang tengah, dapur dalam, dan kamar mandi dalam seperti rumah sendiri.
           </p>
         </div>
 

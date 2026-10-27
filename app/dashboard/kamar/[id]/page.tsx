@@ -1,9 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getRoomDetail } from "@/src/repositories/kamar.repo"
-import { removeRoom } from "@/src/actions/kamar.action"
 import { Button } from "@/components/ui/button"
-import { SubmitButton } from "@/components/ui/submit-button"
+import { DeleteRoomButton } from "@/components/kamar/DeleteRoomButton"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -94,16 +93,7 @@ export default async function KamarDetailPage({ params }: KamarDetailPageProps) 
               <span>Ubah Kamar</span>
             </Button>
           </Link>
-          <form action={removeRoom.bind(null, room.id)}>
-            <SubmitButton
-              variant="outline"
-              size="sm"
-              pendingText=""
-              className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 border-red-200 dark:border-red-900/50"
-            >
-              <Trash2 className="h-4 w-4" />
-            </SubmitButton>
-          </form>
+          <DeleteRoomButton roomId={room.id} roomNumber={room.number} variant="detail" />
         </div>
       </div>
 
