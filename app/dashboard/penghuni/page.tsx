@@ -3,7 +3,7 @@ import { getAllTenants } from "@/src/repositories/penghuni.repo"
 import { removeTenant, checkoutTenant } from "@/src/actions/penghuni.action"
 import { Button } from "@/components/ui/button"
 import { SubmitButton } from "@/components/ui/submit-button"
-import { Plus, Trash2, LogOut, CheckCircle2, AlertCircle, Calendar, CreditCard } from "lucide-react"
+import { Plus, Trash2, LogOut, CheckCircle2, AlertCircle, Calendar, CreditCard, Eye, Pencil } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -180,6 +180,16 @@ export default async function PenghuniPage(props: any) {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <Link href={`/dashboard/penghuni/${tenant.id}`}>
+                          <Button variant="outline" size="sm" className="h-8 gap-1">
+                            <Eye className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Detail</span>
+                          </Button>
+                        </Link>
+                        <Link href={`/dashboard/penghuni/edit/${tenant.id}`}>
+                          <Button variant="outline" size="sm" className="h-8 gap-1">
+                            <Pencil className="h-3.5 w-3.5 text-blue-500" /> <span className="hidden lg:inline">Edit</span>
+                          </Button>
+                        </Link>
                         {tenant.status === "AKTIF" && (
                           <form action={checkoutTenant}>
                             <input type="hidden" name="id" value={tenant.id} />
@@ -307,6 +317,16 @@ export default async function PenghuniPage(props: any) {
                 </div>
 
                 <div className="flex flex-wrap justify-end gap-2 border-t border-border/50 pt-2">
+                  <Link href={`/dashboard/penghuni/${tenant.id}`}>
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8">
+                      <Eye className="h-4 w-4" /> Detail
+                    </Button>
+                  </Link>
+                  <Link href={`/dashboard/penghuni/edit/${tenant.id}`}>
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8">
+                      <Pencil className="h-4 w-4 text-blue-500" /> Edit
+                    </Button>
+                  </Link>
                   {tenant.status === "AKTIF" && (
                     <form action={checkoutTenant}>
                       <input type="hidden" name="id" value={tenant.id} />

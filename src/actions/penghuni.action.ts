@@ -179,6 +179,85 @@ export async function addTenant(formData: FormData) {
   redirect("/dashboard/penghuni")
 }
 
+export async function updateTenant(id: string, formData: FormData) {
+  const existingTenant = await prisma.tenant.findUnique({
+    where: { id },
+    select: { roomId: true, photo: true, ktpPhoto: true },
+  })
+
+  if (!existingTenant) {
+    throw new Error("Data penghuni tidak ditemukan.")
+  }
+
+  const name = String(formData.get("name") || "").trim()
+  const nik = String(formData.get("nik") || "").trim()
+  const phone = String(formData.get("phone") || "").trim()
+  const email = String(formData.get("email") || "").trim()
+  const gender = String(formData.get("gender") || "").trim()
+  const address = String(formData.get("address") || "").trim()
+  const roomId = String(formData.get("roomId") || "")
+  const status = formData.get("status") === "TIDAK_AKTIF" ? "TIDAK_AKTIF" : "AKTIF"
+  const joinDateValue = String(formData.get("joinDate") || "")
+  const leaveDateValue = String(formData.get("leaveDate") || "")
+  const password = String(formData.get("password") || "").trim()
+  const photoFile = formData.get("photo") as File
+  const ktpFile = formData.get("ktpPhoto") as File
+
+  if (!name || !nik || !phone || !address || !roomId || !joinDateValue) {
+    throw new Error("Data wajib penghuni belum lengkap.")
+  }
+
+  const [photoUrl, ktpUrl] = await Promise.all([
+    uploadFile(photoFile, "tenants"),
+    uploadFile(ktpFile, "tenants"),
+  ])
+  const joinDate = new Date(joinDateValue)
+  const leaveDate = status === "TIDAK_AKTIF" && leaveDateValue
+    ? new Date(leaveDateValue)
+    : null
+
+  await prisma.$transaction(async (tx) => {
+    await tx.tenant.update({
+      where: { id },
+      data: {
+        name,
+        nik,
+        phone,
+        email: email || null,
+        gender,
+        address,
+        roomId,
+        status,
+        joinDate,
+        leaveDate,
+        ...(password ? { password: hashPassword(password) } : {}),
+        ...(photoUrl ? { photo: photoUrl } : {}),
+        ...(ktpUrl ? { ktpPhoto: ktpUrl } : {}),
+      },
+    })
+
+    if (existingTenant.roomId !== roomId) {
+      await tx.room.update({
+        where: { id: existingTenant.roomId },
+        data: { status: "KOSONG" },
+      })
+    }
+
+    await tx.room.update({
+      where: { id: roomId },
+      data: { status: status === "AKTIF" ? "TERISI" : "KOSONG" },
+    })
+  })
+
+  revalidatePath("/dashboard/penghuni")
+  revalidatePath(`/dashboard/penghuni/${id}`)
+  revalidatePath(`/dashboard/penghuni/edit/${id}`)
+  revalidatePath("/dashboard/kamar")
+  revalidatePath("/dashboard/pembayaran")
+  revalidatePath("/dashboard")
+  redirect(`/dashboard/penghuni/${id}`)
+}
+
 export async function removeTenant(formData: FormData) {
   const id = formData.get("id") as string
   const roomId = formData.get("roomId") as string
@@ -258,4 +337,3 @@ export async function checkoutTenant(formData: FormData) {
   revalidatePath("/dashboard/pembayaran")
   revalidatePath("/dashboard")
 }
-

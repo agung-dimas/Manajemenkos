@@ -1,0 +1,46 @@
+"use client"
+
+import { useState } from "react"
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Header } from "@/src/components/layout/header"
+import { Sidebar } from "@/src/components/layout/sidebar"
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+
+  return (
+    <div className="flex min-h-screen w-full">
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 border-r bg-muted/40 transition-[width] duration-200 md:block ${
+          sidebarCollapsed ? "w-16" : "w-[220px] lg:w-[260px]"
+        }`}
+      >
+        <div className="flex h-full flex-col">
+          <div className={`flex h-14 items-center border-b lg:h-16 ${sidebarCollapsed ? "justify-center px-2" : "justify-between px-4 lg:px-6"}`}>
+            {!sidebarCollapsed && <span className="font-bold text-lg">KOST BUWATI</span>}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              aria-label={sidebarCollapsed ? "Buka sidebar" : "Tutup sidebar"}
+              title={sidebarCollapsed ? "Buka sidebar" : "Tutup sidebar"}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto py-2">
+            <Sidebar collapsed={sidebarCollapsed} />
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header />
+        <main className="min-w-0 flex-1 overflow-x-auto overflow-y-auto p-4 md:p-6 lg:p-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  )
+}

@@ -40,6 +40,7 @@ export async function getAvailableRooms() {
         }
       })
     }
+
   } catch (err) {
     console.error("Gagal sinkronisasi status kamar:", err)
   }
@@ -68,3 +69,35 @@ export async function getAvailableRooms() {
   })
 }
 
+export async function getTenantById(id: string) {
+  return await prisma.tenant.findUnique({
+    where: { id },
+    include: {
+      room: true,
+      payments: {
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  })
+}
+
+export async function getRoomsForTenantEdit(currentRoomId: string) {
+  return await prisma.room.findMany({
+    where: {
+      status: { not: "MAINTENANCE" },
+      OR: [
+        { id: currentRoomId },
+        { status: "KOSONG" },
+        {
+          tenants: {
+            none: {
+              status: "AKTIF",
+            },
+          },
+        },
+      ],
+    },
+    include: { facilities: true },
+    orderBy: { number: "asc" },
+  })
+}

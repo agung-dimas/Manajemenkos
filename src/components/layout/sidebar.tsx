@@ -30,19 +30,21 @@ const navGroups = [
   }
 ]
 
-export function Sidebar() {
+export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname()
 
   return (
-    <nav className="grid items-start p-4 gap-4">
+    <nav className={cn("grid items-start gap-4", collapsed ? "p-2" : "p-4")}>
       {navGroups.map((group, index) => (
         <div key={group.label} className="space-y-1.5">
           {index > 0 && (
             <div className="my-2 border-t border-border/50" />
           )}
-          <h2 className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
-            {group.label}
-          </h2>
+          {!collapsed && (
+            <h2 className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+              {group.label}
+            </h2>
+          )}
           <div className="grid gap-1">
             {group.items.map((item) => {
               const isActive = pathname === item.href
@@ -51,7 +53,8 @@ export function Sidebar() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 hover:bg-accent/60 hover:text-accent-foreground hover:translate-x-0.5",
+                    "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-all duration-200 hover:bg-accent/60 hover:text-accent-foreground hover:translate-x-0.5",
+                    collapsed ? "justify-center px-2" : "gap-3 px-3",
                     isActive 
                       ? "bg-accent text-accent-foreground font-semibold" 
                       : "text-muted-foreground"
@@ -65,7 +68,7 @@ export function Sidebar() {
                     "h-4 w-4 transition-transform duration-200 group-hover:scale-110",
                     isActive ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"
                   )} />
-                  <span>{item.title}</span>
+                  <span className={cn(collapsed && "sr-only")}>{item.title}</span>
                 </Link>
               )
             })}
