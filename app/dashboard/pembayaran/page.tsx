@@ -79,7 +79,7 @@ export default async function PembayaranPage() {
                       )}
                       {payment.proofUrl && (
                         <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-green-600 hover:underline flex items-center gap-1 text-xs">
-                          Kuitansi Lunas <ExternalLink className="h-3 w-3" />
+                          {payment.status === "LUNAS" ? "Kuitansi Lunas" : "Bukti Pembayaran"} <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
                       {payment.installments && payment.installments.map((inst: any, idx: number) => inst.receiptUrl && (
@@ -185,7 +185,7 @@ export default async function PembayaranPage() {
                       )}
                       {payment.proofUrl && (
                         <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-green-600 hover:underline flex items-center gap-1">
-                          Lihat Kuitansi Lunas <ExternalLink className="h-3 w-3 inline" />
+                          {payment.status === "LUNAS" ? "Lihat Kuitansi Lunas" : "Lihat Bukti Pembayaran"} <ExternalLink className="h-3 w-3 inline" />
                         </a>
                       )}
                       {payment.installments && payment.installments.map((inst: any, idx: number) => inst.receiptUrl && (

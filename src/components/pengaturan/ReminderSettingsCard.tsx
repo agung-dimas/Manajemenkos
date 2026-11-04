@@ -418,6 +418,11 @@ export function ReminderSettingsCard() {
                           <Mail className="h-3 w-3" />
                           {item.emailSent ? "Email Terkirim" : "Email Skip/Off"}
                         </Badge>
+                        {!item.emailSent && item.emailError && (
+                          <span className="text-[11px] text-red-600 dark:text-red-400 max-w-56">
+                            {item.emailError}
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}

@@ -11,6 +11,8 @@ import { generateInvoicePDF } from "@/src/lib/invoice"
 import { getPeriodLabel } from "@/src/lib/period"
 import { sendReceiptEmail, sendInvoiceEmail, sendInstallmentReceiptEmail } from "@/src/lib/email"
 import { parseCurrency } from "@/lib/utils"
+import { cookies } from "next/headers"
+import { verifyTenantSession } from "@/src/lib/tenant-auth"
 
 // Array helper untuk mengubah angka bulan menjadi nama bulan
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
@@ -49,6 +51,7 @@ export async function addPayment(formData: FormData) {
       const { data: publicData } = supabase.storage.from("payments").getPublicUrl(data.path)
       proofUrl = publicData.publicUrl
     }
+
   }
 
   // Ambil detail penghuni untuk cetak kuitansi & pengiriman WA
@@ -162,6 +165,74 @@ export async function addPayment(formData: FormData) {
 
   revalidatePath("/dashboard/pembayaran")
   redirect("/dashboard/pembayaran")
+}
+
+export async function submitManualPayment(formData: FormData) {
+  const paymentId = formData.get("paymentId")
+  const proofFile = formData.get("proofFile")
+
+  if (typeof paymentId !== "string" || !(proofFile instanceof File) || proofFile.size === 0) {
+    return { success: false, error: "Tagihan dan bukti pembayaran wajib diisi." }
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+  if (!allowedTypes.includes(proofFile.type)) {
+    return { success: false, error: "Bukti harus berupa JPG, PNG, WEBP, atau PDF." }
+  }
+
+  if (proofFile.size > 5 * 1024 * 1024) {
+    return { success: false, error: "Ukuran bukti pembayaran maksimal 5 MB." }
+  }
+
+  const cookieStore = await cookies()
+  const sessionCookie = cookieStore.get("tenant_session")
+  const tenantId = sessionCookie ? verifyTenantSession(sessionCookie.value) : null
+
+  if (!tenantId) {
+    return { success: false, error: "Sesi penghuni tidak valid. Silakan masuk kembali." }
+  }
+
+  const payment = await prisma.payment.findFirst({
+    where: {
+      id: paymentId,
+      tenantId,
+      status: { not: "LUNAS" }
+    }
+  })
+
+  if (!payment) {
+    return { success: false, error: "Tagihan tidak ditemukan atau sudah lunas." }
+  }
+
+  const supabase = await createClient()
+  const extension = proofFile.name.split(".").pop()?.toLowerCase() || "bin"
+  const fileName = `manual-proofs/${payment.id}-${Date.now()}.${extension}`
+  const buffer = Buffer.from(await proofFile.arrayBuffer())
+  const { data, error } = await supabase.storage
+    .from("payments")
+    .upload(fileName, buffer, {
+      contentType: proofFile.type,
+      duplex: "half"
+    })
+
+  if (error || !data) {
+    console.error("Gagal mengunggah bukti pembayaran manual:", error)
+    return { success: false, error: "Bukti pembayaran gagal diunggah. Silakan coba lagi." }
+  }
+
+  const { data: publicData } = supabase.storage.from("payments").getPublicUrl(data.path)
+  await prisma.payment.update({
+    where: { id: payment.id },
+    data: {
+      proofUrl: publicData.publicUrl,
+      method: "Transfer Manual",
+      status: payment.paidAmount > 0 ? "SEBAGIAN" : "TERKIRIM"
+    }
+  })
+
+  revalidatePath("/tenant/dashboard")
+  revalidatePath("/dashboard/pembayaran")
+  return { success: true }
 }
 
 export async function removePayment(id: string) {

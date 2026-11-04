@@ -22,7 +22,9 @@ export interface ReminderProcessResult {
   dueDate: string
   daysLeft: number
   emailSent: boolean
+  emailError?: string
   waSent: boolean
+  waError?: string
   reason?: string
 }
 
@@ -292,7 +294,9 @@ export async function processPaymentReminders(options?: {
     }
 
     let emailSent = false
+    let emailError: string | undefined
     let waSent = false
+    let waError: string | undefined
 
     // Kirim Email via Resend
     if (tenant.email && settings.emailReminderActive) {
@@ -309,9 +313,15 @@ export async function processPaymentReminders(options?: {
           invoiceUrl: invoiceUrl || undefined
         })
         emailSent = emailRes.success
+        emailError = emailRes.success ? undefined : emailRes.error || "Resend menolak pengiriman email"
       } catch (e) {
+        emailError = e instanceof Error ? e.message : "Terjadi kesalahan saat mengirim email reminder"
         console.error("Gagal kirim email reminder:", e)
       }
+    } else if (!tenant.email) {
+      emailError = "Email penghuni belum diisi"
+    } else {
+      emailError = "Pengingat email sedang dinonaktifkan"
     }
 
     // Kirim WhatsApp
@@ -330,20 +340,36 @@ export async function processPaymentReminders(options?: {
 
         const waRes = await sendWhatsAppMessage(tenant.phone, message, invoiceUrl || undefined)
         waSent = waRes.success
+        waError = waRes.success ? undefined : waRes.error || "WhatsApp menolak pengiriman pesan"
       } catch (e) {
+        waError = e instanceof Error ? e.message : "Terjadi kesalahan saat mengirim WhatsApp reminder"
         console.error("Gagal kirim WA reminder:", e)
       }
+    } else if (!tenant.phone) {
+      waError = "Nomor WhatsApp penghuni belum diisi"
+    } else {
+      waError = "Pengingat WhatsApp sedang dinonaktifkan"
     }
 
-    // Update status payment dan waktu pengiriman terakhir
-    await prisma.payment.update({
-      where: { id: targetPayment.id },
-      data: {
-        invoiceUrl: invoiceUrl || targetPayment.invoiceUrl,
-        invoiceSentAt: new Date(),
-        status: targetPayment.status === "BELUM_BAYAR" ? "TERKIRIM" : targetPayment.status
-      }
-    })
+    // invoiceSentAt menandai reminder benar-benar terkirim melalui setidaknya satu kanal.
+    // Jika semua kanal gagal atau tidak aktif, cron berikutnya harus tetap mencoba.
+    if (emailSent || waSent) {
+      await prisma.payment.update({
+        where: { id: targetPayment.id },
+        data: {
+          invoiceUrl: invoiceUrl || targetPayment.invoiceUrl,
+          invoiceSentAt: new Date(),
+          status: targetPayment.status === "BELUM_BAYAR" ? "TERKIRIM" : targetPayment.status
+        }
+      })
+    } else {
+      console.error("Reminder tidak terkirim melalui kanal apa pun", {
+        tenantId: tenant.id,
+        invoiceNumber,
+        emailError,
+        waError
+      })
+    }
 
     results.push({
       tenantId: tenant.id,
@@ -357,7 +383,9 @@ export async function processPaymentReminders(options?: {
       dueDate: dueDateStr,
       daysLeft: diffDays,
       emailSent,
-      waSent
+      emailError,
+      waSent,
+      waError
     })
   }
 

@@ -8,6 +8,7 @@ import { ExternalLink, Calendar, CheckCircle2, AlertCircle, Clock } from "lucide
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
 import { PayOnlineButton } from "./PayOnlineButton"
+import { ManualPaymentForm } from "./ManualPaymentForm"
 
 import { FacilityIcon } from "@/components/kamar/FacilityIcon"
 import { getIconForFacility } from "@/src/lib/facilities"
@@ -179,6 +180,10 @@ export default async function TenantDashboardPage() {
                       allowCustomMonths={(currentBill.paidAmount || 0) === 0}
                       className="w-full h-11 text-sm font-bold"
                     />
+                    <ManualPaymentForm
+                      paymentId={currentBill.id}
+                      hasProof={Boolean(currentBill.proofUrl)}
+                    />
 
                     <div className="bg-amber-100/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 p-3 rounded-md text-xs flex items-start gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
@@ -233,17 +238,20 @@ export default async function TenantDashboardPage() {
                   </Badge>
 
                   {payment.status !== "LUNAS" && (
-                    <PayOnlineButton
-                      paymentId={payment.id}
-                      amount={payment.amount - (payment.paidAmount || 0)}
-                      className="h-8 text-xs py-1 px-3 mt-1"
-                    />
+                    <div className="space-y-2 w-full sm:w-auto">
+                      <PayOnlineButton
+                        paymentId={payment.id}
+                        amount={payment.amount - (payment.paidAmount || 0)}
+                        className="h-8 text-xs py-1 px-3 mt-1"
+                      />
+                      <ManualPaymentForm paymentId={payment.id} hasProof={Boolean(payment.proofUrl)} />
+                    </div>
                   )}
                   
                   <div className="flex flex-col sm:items-end gap-1 mt-1">
                     {payment.proofUrl && (
                       <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-green-600 dark:text-green-500 hover:underline flex items-center gap-1 text-xs">
-                        Kuitansi Lunas <ExternalLink className="h-3 w-3" />
+                        {payment.status === "LUNAS" ? "Kuitansi Lunas" : "Bukti Pembayaran"} <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
                     {payment.installments && payment.installments.map((inst: any, idx: number) => inst.receiptUrl && (
