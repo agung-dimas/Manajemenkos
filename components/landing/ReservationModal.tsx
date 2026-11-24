@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   ExternalLink,
   ShieldAlert,
-  Sparkles
+  ShieldCheck
 } from "lucide-react"
 
 export interface RoomDetail {
@@ -36,13 +36,15 @@ interface ReservationModalProps {
   isOpen: boolean
   onClose: () => void
   adminPhone?: string
+  kostName?: string
 }
 
 export function ReservationModal({
   room,
   isOpen,
   onClose,
-  adminPhone = "6282278557501"
+  adminPhone = "6282278557501",
+  kostName = "Kost Bu Wati"
 }: ReservationModalProps) {
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
@@ -71,7 +73,7 @@ export function ReservationModal({
     const formattedPrice = formatRupiah(room.price)
     const cleanAdminPhone = adminPhone.replace(/[^0-9]/g, "").replace(/^0/, "62")
 
-    const textMessage = `Halo Pengelola Kost Bu Wati,\n\nSaya tertarik untuk reservasi / survey kamar berikut:\n` +
+    const textMessage = `Halo Pengelola ${kostName},\n\nSaya tertarik untuk reservasi / survey kamar berikut:\n` +
       `• Unit: Kamar ${room.number} (Lantai ${room.floor})\n` +
       `• Tarif Sewa: ${formattedPrice} / bulan\n` +
       `• Ukuran: ${room.size || "3x4 meter"}\n\n` +
@@ -107,7 +109,7 @@ export function ReservationModal({
                 Reservasi Kamar {room.number}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Lantai {room.floor} • Kost Bu Wati
+                Lantai {room.floor} • {kostName}
               </p>
             </div>
           </div>
@@ -237,11 +239,11 @@ export function ReservationModal({
             {/* Information Notice */}
             <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-emerald-900 dark:text-emerald-300 space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 Proses Reservasi Bebas Biaya Awal
               </div>
               <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300/90">
-                Pesan WhatsApp akan terformat otomatis untuk diajukan ke pengelola Kost Bu Wati. Anda dapat survey kamar terlebih dahulu sebelum melakukan pembayaran sewa.
+                Pesan WhatsApp akan terformat otomatis untuk diajukan ke pengelola {kostName}. Anda dapat survey kamar terlebih dahulu sebelum melakukan pembayaran sewa.
               </p>
             </div>
 

@@ -13,16 +13,16 @@ import {
   CheckCircle2,
   Filter,
   Layers,
-  Sparkles,
   Lock
 } from "lucide-react"
 
 interface RoomCatalogProps {
   rooms: RoomDetail[]
   adminPhone?: string
+  kostName?: string
 }
 
-export function RoomCatalog({ rooms, adminPhone }: RoomCatalogProps) {
+export function RoomCatalog({ rooms, adminPhone, kostName = "Kost Bu Wati" }: RoomCatalogProps) {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "KOSONG" | "TERISI">("ALL")
   const [floorFilter, setFloorFilter] = useState<number | "ALL">("ALL")
   const [selectedRoom, setSelectedRoom] = useState<RoomDetail | null>(null)
@@ -71,7 +71,7 @@ export function RoomCatalog({ rooms, adminPhone }: RoomCatalogProps) {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/60 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+              <DoorOpen className="h-3.5 w-3.5 text-emerald-600" />
               <span>Ketersediaan Real-Time</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
@@ -335,6 +335,7 @@ export function RoomCatalog({ rooms, adminPhone }: RoomCatalogProps) {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         adminPhone={adminPhone}
+        kostName={kostName}
       />
     </section>
   )

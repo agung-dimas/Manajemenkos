@@ -9,6 +9,7 @@ interface InvoiceData {
   periodLabel?: string
   amount: number
   dueDate: Date
+  kostName?: string
 }
 
 export function generateInvoicePDF(data: InvoiceData): Buffer {
@@ -25,9 +26,9 @@ export function generateInvoicePDF(data: InvoiceData): Buffer {
 
   // Header / Nama Kost
   doc.setFont("helvetica", "bold")
-  doc.setFontSize(20)
+  doc.setFontSize(16)
   doc.setTextColor(30, 41, 59) // slate-800
-  doc.text("KOST BUWATI", 10, 15)
+  doc.text((data.kostName || "KOST BU WATI").toUpperCase(), 10, 15)
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(8)

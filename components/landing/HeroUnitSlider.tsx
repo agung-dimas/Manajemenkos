@@ -8,7 +8,6 @@ import {
   Home,
   Utensils,
   Bath,
-  Sparkles,
   Layers,
   Pause,
   Play

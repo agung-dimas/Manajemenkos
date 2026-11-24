@@ -7,13 +7,21 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { User, Home, CreditCard, Bell, CheckCircle2, ChevronLeft, ChevronDown, Loader2, Mail } from "lucide-react"
+import { User, Home, CreditCard, Bell, CheckCircle2, ChevronLeft, ChevronDown, Loader2, Mail, Lock, Calendar, ShieldCheck } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { getFonnteDeviceStatus } from "@/src/actions/whatsapp.action"
 import { getResendStatus, sendTestEmail } from "@/src/actions/email.action"
 import { getCurrentUser, updateUserProfile } from "@/src/actions/auth"
-import { ReminderSettingsCard } from "@/src/components/pengaturan/ReminderSettingsCard"
-import { getKostSettings, saveKostSettings, getBankSettings, saveBankSettings } from "@/src/actions/settings.action"
+import {
+  getKostSettings,
+  saveKostSettings,
+  getBankSettings,
+  saveBankSettings,
+  getReminderSettings,
+  type ReminderSettings,
+} from "@/src/actions/settings.action"
+import { getCurrentKostSubscriptionAction } from "@/src/actions/subscription.action"
+import { SubscriptionPromoModal } from "@/src/components/subscription/subscription-promo-modal"
 
 export default function PengaturanPage() {
   const [activeTab, setActiveTab] = useState("menu")
@@ -21,23 +29,16 @@ export default function PengaturanPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
-  const [waStatus, setWaStatus] = useState<any>(null)
-  const [isLoadingWa, setIsLoadingWa] = useState(false)
-
-  const fetchWaStatus = async () => {
-    setIsLoadingWa(true)
-    try {
-      const status = await getFonnteDeviceStatus()
-      setWaStatus(status)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setIsLoadingWa(false)
-    }
-  }
-
   const [emailStatus, setEmailStatus] = useState<any>(null)
   const [isLoadingEmail, setIsLoadingEmail] = useState(false)
+  const [canUseEmailReminder, setCanUseEmailReminder] = useState(true)
+  const [currentPlanName, setCurrentPlanName] = useState("Gratis")
+  const [isPromoModalOpen, setIsPromoModalOpen] = useState(false)
+  const [billingSchedule, setBillingSchedule] = useState<ReminderSettings>({
+    reminderDaysBefore: 3,
+    autoDailyReminder: true,
+    emailReminderActive: true,
+  })
 
   const fetchEmailStatus = async () => {
     setIsLoadingEmail(true)
@@ -79,7 +80,6 @@ export default function PengaturanPage() {
 
   useEffect(() => {
     if (activeTab === "notifications") {
-      fetchWaStatus()
       fetchEmailStatus()
     }
   }, [activeTab])
@@ -93,9 +93,14 @@ export default function PengaturanPage() {
 
   const [kostInfo, setKostInfo] = useState({
     name: "KOST BU WATI",
+    type: "PUTRI" as "PUTRI" | "PUTRA" | "CAMPUR",
+    city: "Palembang",
     phone: "082278557501",
-    address: "Jl. Margonda Raya No. 100, Depok, Jawa Barat",
-    rules: "1. Jam malam maksimal pukul 23:00 WIB\n2. Tamu menginap harus melapor petugas\n3. Dilarang merokok di area lorong kamar"
+    address: "Jl. Srijaya Negara No. 10, Bukit Besar, Kec. Ilir Barat I, Palembang",
+    description: "Hunian kost bersih, aman, nyaman, dan strategis.",
+    rules: "1. Jam malam maksimal pukul 23:00 WIB\n2. Tamu menginap harus melapor petugas\n3. Dilarang merokok di area lorong kamar",
+    surveyHours: "Senin – Minggu: 08:00 – 20:00 WIB (Mohon konfirmasi sebelum datang)",
+    nearbyAccess: "3 Menit ke Minimarket (Indomaret & Alfamart)\n5 Menit ke Halte Transportasi Umum & Angkutan\n7 Menit ke Kampus & Pusat Pendidikan\n10 Menit ke Rumah Sakit & Fasilitas Kesehatan\nBanyak Pilihan Tempat Makan & Laundry Kiloan\nJalan Masuk Lebar & Lingkungan Bebas Banjir"
   })
 
   const [bankInfo, setBankInfo] = useState({
@@ -108,11 +113,20 @@ export default function PengaturanPage() {
   useEffect(() => {
     async function loadSettings() {
       try {
-        const [user, kost, bank] = await Promise.all([
+        const [user, kost, bank, subInfo, schedule] = await Promise.all([
           getCurrentUser(),
           getKostSettings(),
-          getBankSettings()
+          getBankSettings(),
+          getCurrentKostSubscriptionAction(),
+          getReminderSettings(),
         ])
+        if (schedule) {
+          setBillingSchedule(schedule)
+        }
+        if (subInfo) {
+          setCanUseEmailReminder(subInfo.canUseEmailReminder)
+          setCurrentPlanName(subInfo.planName)
+        }
         if (user) {
           setProfile({
             name: user.name,
@@ -123,9 +137,14 @@ export default function PengaturanPage() {
         if (kost) {
           setKostInfo({
             name: kost.name,
+            type: kost.type || "CAMPUR",
+            city: kost.city || "Palembang",
             phone: kost.phone,
             address: kost.address,
-            rules: kost.rules
+            description: kost.description || "",
+            rules: kost.rules,
+            surveyHours: kost.surveyHours || "Senin – Minggu: 08:00 – 20:00 WIB (Mohon konfirmasi sebelum datang)",
+            nearbyAccess: kost.nearbyAccess || ""
           })
         }
         if (bank) {
@@ -259,14 +278,27 @@ export default function PengaturanPage() {
 
               <Card
                 className="p-4 cursor-pointer hover:bg-accent/40 active:bg-accent/60 transition-all flex items-start gap-4 shadow-sm border border-border/60"
-                onClick={() => setActiveTab("notifications")}
+                onClick={() => {
+                  if (!canUseEmailReminder) {
+                    setIsPromoModalOpen(true)
+                    return
+                  }
+                  setActiveTab("notifications")
+                }}
               >
                 <div className="p-3 rounded-lg bg-primary/10 text-primary">
-                  <Bell className="h-5 w-5" />
+                  {canUseEmailReminder ? <Bell className="h-5 w-5" /> : <Lock className="h-5 w-5 text-amber-600" />}
                 </div>
-                <div className="space-y-0.5">
-                  <h3 className="font-bold text-sm">Notifikasi & Preferensi</h3>
-                  <p className="text-xs text-muted-foreground">Sesuaikan preferensi pengingat sistem dan email tagihan.</p>
+                <div className="space-y-0.5 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm">Notifikasi & Preferensi</h3>
+                    {!canUseEmailReminder && (
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                        <Lock className="h-2.5 w-2.5" /> Basic / Pro
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Pantau layanan email tagihan, storage, dan jadwal tagihan otomatis.</p>
                 </div>
               </Card>
             </div>
@@ -314,14 +346,31 @@ export default function PengaturanPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("notifications")}
+                  onClick={() => {
+                    if (!canUseEmailReminder) {
+                      setIsPromoModalOpen(true)
+                      return
+                    }
+                    setActiveTab("notifications")
+                  }}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground",
+                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground",
                     activeTab === "notifications" ? "bg-accent text-accent-foreground" : "text-muted-foreground"
                   )}
                 >
-                  <Bell className="h-4 w-4" />
-                  Notifikasi & Preferensi
+                  <span className="flex items-center gap-3">
+                    {canUseEmailReminder ? (
+                      <Bell className="h-4 w-4" />
+                    ) : (
+                      <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    )}
+                    <span>Notifikasi & Preferensi</span>
+                  </span>
+                  {!canUseEmailReminder && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      Basic
+                    </span>
+                  )}
                 </button>
               </Card>
             </div>
@@ -426,35 +475,92 @@ export default function PengaturanPage() {
                       <CardDescription>Detail properti kost ini yang akan terlampir di laporan dan info pembayaran.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="kost-name">Nama Kost</Label>
-                        <Input
-                          id="kost-name"
-                          value={kostInfo.name}
-                          onChange={(e) => setKostInfo({ ...kostInfo, name: e.target.value })}
-                          required
-                        />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                          <Label htmlFor="kost-name">Nama Kost</Label>
+                          <Input
+                            id="kost-name"
+                            value={kostInfo.name}
+                            onChange={(e) => setKostInfo({ ...kostInfo, name: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="kost-type">Tipe Hunian Kost</Label>
+                          <Select
+                            value={kostInfo.type}
+                            onValueChange={(val: "PUTRI" | "PUTRA" | "CAMPUR") => setKostInfo({ ...kostInfo, type: val })}
+                          >
+                            <SelectTrigger id="kost-type">
+                              <SelectValue placeholder="Pilih tipe kost" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="PUTRI">Kost Putri</SelectItem>
+                              <SelectItem value="PUTRA">Kost Putra</SelectItem>
+                              <SelectItem value="CAMPUR">Kost Campur</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                          <Label htmlFor="kost-city">Kota Operasional</Label>
+                          <Input
+                            id="kost-city"
+                            value="Kota Palembang"
+                            readOnly
+                            className="bg-muted/60 font-semibold cursor-not-allowed"
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="kost-phone">Nomor WhatsApp Operasional</Label>
+                          <Input
+                            id="kost-phone"
+                            value={kostInfo.phone}
+                            onChange={(e) => setKostInfo({ ...kostInfo, phone: e.target.value })}
+                            required
+                          />
+                        </div>
                       </div>
                       <div className="grid gap-2">
-                        <Label htmlFor="kost-phone">Nomor Telepon Operasional (WhatsApp Calon Penyewa)</Label>
-                        <Input
-                          id="kost-phone"
-                          value={kostInfo.phone}
-                          onChange={(e) => setKostInfo({ ...kostInfo, phone: e.target.value })}
-                          required
-                        />
-                        <p className="text-[11px] text-muted-foreground">
-                          Nomor ini otomatis terhubung ke tombol WhatsApp calon penyewa di landing page (reservasi kamar & survey lokasi).
-                        </p>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="kost-address">Alamat Kost</Label>
+                        <Label htmlFor="kost-address">Alamat Lengkap Kost</Label>
                         <Textarea
                           id="kost-address"
                           value={kostInfo.address}
                           onChange={(e) => setKostInfo({ ...kostInfo, address: e.target.value })}
                           required
                         />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="kost-description">Deskripsi Singkat Kost (Tampil di Katalog Publik)</Label>
+                        <Textarea
+                          id="kost-description"
+                          rows={3}
+                          value={kostInfo.description}
+                          onChange={(e) => setKostInfo({ ...kostInfo, description: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="kost-survey">Jam Pelayanan Survey Lokasi</Label>
+                        <Input
+                          id="kost-survey"
+                          placeholder="Contoh: Senin – Minggu: 08:00 – 20:00 WIB (Mohon konfirmasi sebelum datang)"
+                          value={kostInfo.surveyHours}
+                          onChange={(e) => setKostInfo({ ...kostInfo, surveyHours: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="kost-nearby">Akses & Lingkungan Sekitar Kost (1 baris = 1 poin)</Label>
+                        <Textarea
+                          id="kost-nearby"
+                          rows={5}
+                          placeholder={"Contoh:\n3 Menit ke Minimarket (Indomaret & Alfamart)\n5 Menit ke Kampus Universitas Sriwijaya\n10 Menit ke Stasiun LRT / Halte"}
+                          value={kostInfo.nearbyAccess}
+                          onChange={(e) => setKostInfo({ ...kostInfo, nearbyAccess: e.target.value })}
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          Setiap baris akan tampil sebagai kartu poin keunggulan lokasi di halaman publik kost Anda.
+                        </p>
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="kost-rules">Tata Tertib Hunian</Label>
@@ -546,8 +652,8 @@ export default function PengaturanPage() {
                           <ChevronLeft className="h-4 w-4" /> Kembali
                         </Button>
                       </div>
-                      <CardTitle>Notifikasi & Preferensi</CardTitle>
-                      <CardDescription>Sesuaikan preferensi pengingat sistem dan metode sinkronisasi data.</CardDescription>
+                      <CardTitle>Notifikasi &amp; Preferensi</CardTitle>
+                      <CardDescription>Pantau status email tagihan, sinkronisasi storage, dan jadwal tagihan otomatis platform.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       {/* Resend Email Gateway Status */}
@@ -587,7 +693,7 @@ export default function PengaturanPage() {
                                 className="w-full flex items-center justify-between h-9 px-3 text-xs font-medium text-foreground bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                               >
                                 <span className="flex items-center gap-2">
-                                  <span>🧪</span>
+                                  <Mail className="h-3.5 w-3.5 text-muted-foreground" />
                                   <span>Menu Uji Coba Kirim Email (Resend)</span>
                                 </span>
                                 <ChevronDown
@@ -703,9 +809,74 @@ export default function PengaturanPage() {
                     </CardContent>
                   </Card>
 
-                  {/* Pengaturan Pengingat Jatuh Tempo & Uji Coba Langsung */}
+                  {/* Informasi Jadwal Tagihan Otomatis (Read-Only, diatur oleh Super Admin) */}
                   <div className="mt-6">
-                    <ReminderSettingsCard />
+                    <Card className="border border-border/80 shadow-xs">
+                      <CardHeader className="bg-muted/15 border-b pb-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div>
+                            <CardTitle className="text-base font-bold flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-emerald-600" />
+                              Jadwal Tagihan Otomatis Platform
+                            </CardTitle>
+                            <CardDescription className="text-xs mt-1">
+                              Konfigurasi waktu penerbitan tagihan bulanan yang berlaku secara terpusat di seluruh platform.
+                            </CardDescription>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className="w-fit text-xs font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 gap-1"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Diatur oleh Super Admin
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="pt-5 space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Waktu Terbit Tagihan
+                            </p>
+                            <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                              H-{billingSchedule.reminderDaysBefore}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Sebelum tanggal jatuh tempo penghuni
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Pengiriman Harian (Belum Lunas)
+                            </p>
+                            <p className="text-sm font-bold text-foreground">
+                              {billingSchedule.autoDailyReminder ? "Aktif" : "Nonaktif"}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Pengingat harian s/d lunas
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Email Tagihan Otomatis
+                            </p>
+                            <p className="text-sm font-bold text-foreground">
+                              {billingSchedule.emailReminderActive ? "Aktif" : "Nonaktif"}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Invoice PDF ke email penghuni
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Pengaturan custom waktu tagihan kini dikelola secara terpusat oleh{" "}
+                          <strong className="text-foreground">Super Admin</strong>. Anda tetap dapat mengirim tagihan manual kapan saja kepada penghuni melalui menu Pembayaran.
+                        </p>
+                      </CardContent>
+                    </Card>
                   </div>
                 </div>
               </form>
@@ -713,6 +884,13 @@ export default function PengaturanPage() {
           </div>
         </>
       )}
+
+      <SubscriptionPromoModal
+        open={isPromoModalOpen}
+        onOpenChange={setIsPromoModalOpen}
+        featureKey="email_reminder"
+        currentPlanName={currentPlanName}
+      />
     </div>
   )
 }

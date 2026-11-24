@@ -27,7 +27,7 @@ export function ReservationGuide() {
     {
       step: "03",
       title: "Konfirmasi & Pembayaran Sewa Awal",
-      desc: "Setelah cocok, lakukan pembayaran sewa awal. Sistem KOST BU WATI mencatat pembayaran secara resmi dan menerbitkan kuitansi digital otomatis.",
+      desc: "Setelah cocok, lakukan pembayaran sewa awal. Sistem manajemen kost mencatat pembayaran secara resmi dan menerbitkan kuitansi digital otomatis.",
       icon: CreditCard,
     },
     {

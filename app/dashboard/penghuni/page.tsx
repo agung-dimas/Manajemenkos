@@ -12,10 +12,27 @@ import { cn } from "@/lib/utils"
 
 function getTenantPaymentSummary(tenant: any) {
   const payments = tenant.payments || []
-  const pendingPayment = payments.find(
-    (p: any) => p.status === "BELUM_BAYAR" || p.status === "TERKIRIM" || p.status === "SEBAGIAN"
-  )
-  const latestPaid = payments.find((p: any) => p.status === "LUNAS")
+  const isCancelledOrRefunded = (p: any) =>
+    p.refundStatus === "REQUESTED" || p.refundStatus === "APPROVED"
+
+  const activePayments = payments.filter((p: any) => !isCancelledOrRefunded(p))
+  const latestCancelled =
+    payments.find((p: any) => isCancelledOrRefunded(p)) || null
+
+  // Karena payments diurutkan createdAt DESC, cukup cek tagihan aktif terbaru
+  // agar sisa DP dari reservasi lama yang dibatalkan/digantikan tidak lagi dianggap pending
+  const newestActive = activePayments[0] || null
+  const pendingPayment =
+    newestActive &&
+    (newestActive.status === "BELUM_BAYAR" ||
+      newestActive.status === "TERKIRIM" ||
+      newestActive.status === "SEBAGIAN" ||
+      newestActive.status === "TERLAMBAT")
+      ? newestActive
+      : null
+
+  const latestPaid =
+    activePayments.find((p: any) => p.status === "LUNAS") || null
 
   let nextDueDate: Date | null = null
   let coveredPeriod = ""
@@ -38,6 +55,7 @@ function getTenantPaymentSummary(tenant: any) {
   return {
     pendingPayment,
     latestPaid,
+    latestCancelled,
     coveredPeriod,
     nextDueDate,
   }
@@ -131,13 +149,42 @@ export default async function PenghuniPage(props: any) {
                     <TableCell>
                       {payInfo.pendingPayment ? (
                         <div className="space-y-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/50">
-                            <AlertCircle className="h-3 w-3" />
-                            Ada Tagihan Pending
-                          </span>
-                          <div className="text-xs font-semibold text-foreground">
-                            {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payInfo.pendingPayment.amount)}
-                          </div>
+                          {payInfo.pendingPayment.status === "SEBAGIAN" ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/50">
+                                <AlertCircle className="h-3 w-3" />
+                                DP Masuk (Belum Lunas)
+                              </span>
+                              <div className="text-xs font-semibold text-foreground">
+                                Sisa:{" "}
+                                {new Intl.NumberFormat("id-ID", {
+                                  style: "currency",
+                                  currency: "IDR",
+                                  maximumFractionDigits: 0,
+                                }).format(
+                                  Math.max(
+                                    0,
+                                    payInfo.pendingPayment.amount -
+                                      (payInfo.pendingPayment.paidAmount || 0)
+                                  )
+                                )}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/50">
+                                <AlertCircle className="h-3 w-3" />
+                                Ada Tagihan Pending
+                              </span>
+                              <div className="text-xs font-semibold text-foreground">
+                                {new Intl.NumberFormat("id-ID", {
+                                  style: "currency",
+                                  currency: "IDR",
+                                  maximumFractionDigits: 0,
+                                }).format(payInfo.pendingPayment.amount)}
+                              </div>
+                            </>
+                          )}
                           <div className="text-[11px] text-muted-foreground">
                             Periode: {payInfo.pendingPayment.periodLabel || `${payInfo.pendingPayment.month}/${payInfo.pendingPayment.year}`}
                           </div>
@@ -165,6 +212,17 @@ export default async function PenghuniPage(props: any) {
                               {isOverdue ? " (Jatuh Tempo)" : isUpcoming ? " (Segera)" : ""}
                             </div>
                           )}
+                        </div>
+                      ) : payInfo.latestCancelled ? (
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700">
+                            Reservasi Dibatalkan (Refund)
+                          </span>
+                          <div className="text-[11px] text-muted-foreground">
+                            {payInfo.latestCancelled.refundStatus === "APPROVED"
+                              ? "Refund Selesai • Sisa tagihan gugur"
+                              : "Menunggu Refund Super Admin"}
+                          </div>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic">
@@ -284,11 +342,17 @@ export default async function PenghuniPage(props: any) {
                     </span>
                     {payInfo.pendingPayment ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                        Tagihan Pending
+                        {payInfo.pendingPayment.status === "SEBAGIAN"
+                          ? "DP Masuk (Belum Lunas)"
+                          : "Tagihan Pending"}
                       </span>
                     ) : payInfo.latestPaid ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                         Lunas ({payInfo.latestPaid.durationMonth || 1} Bln)
+                      </span>
+                    ) : payInfo.latestCancelled ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-300">
+                        Reservasi Dibatalkan (Refund)
                       </span>
                     ) : (
                       <span className="text-muted-foreground text-[10px]">Belum Ada Data</span>
@@ -296,7 +360,23 @@ export default async function PenghuniPage(props: any) {
                   </div>
                   {payInfo.pendingPayment ? (
                     <div className="text-muted-foreground">
-                      Total: <span className="font-semibold text-foreground">{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payInfo.pendingPayment.amount)}</span> ({payInfo.pendingPayment.periodLabel})
+                      {payInfo.pendingPayment.status === "SEBAGIAN" ? "Sisa: " : "Total: "}
+                      <span className="font-semibold text-foreground">
+                        {new Intl.NumberFormat("id-ID", {
+                          style: "currency",
+                          currency: "IDR",
+                          maximumFractionDigits: 0,
+                        }).format(
+                          payInfo.pendingPayment.status === "SEBAGIAN"
+                            ? Math.max(
+                                0,
+                                payInfo.pendingPayment.amount -
+                                  (payInfo.pendingPayment.paidAmount || 0)
+                              )
+                            : payInfo.pendingPayment.amount
+                        )}
+                      </span>{" "}
+                      ({payInfo.pendingPayment.periodLabel})
                     </div>
                   ) : payInfo.latestPaid ? (
                     <>
@@ -313,6 +393,12 @@ export default async function PenghuniPage(props: any) {
                         </div>
                       )}
                     </>
+                  ) : payInfo.latestCancelled ? (
+                    <div className="text-muted-foreground">
+                      {payInfo.latestCancelled.refundStatus === "APPROVED"
+                        ? "Refund Selesai • Sisa tagihan gugur"
+                        : "Menunggu Refund Super Admin"}
+                    </div>
                   ) : null}
                 </div>
 

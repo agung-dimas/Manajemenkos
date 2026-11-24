@@ -5,6 +5,10 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/src/lib/supabase/server"
 import prisma from "@/lib/prisma"
 import { hashPassword } from "@/src/lib/tenant-auth"
+import { generateReceiptPDF } from "@/src/lib/receipt"
+import { getPeriodDateRange, MONTHS } from "@/src/lib/period"
+import { sendReceiptEmail } from "@/src/lib/email"
+import { parseCurrency } from "@/lib/utils"
 
 // Fungsi helper kecil untuk upload agar kode tidak berulang
 async function uploadFile(file: File, bucket: string) {
@@ -12,7 +16,7 @@ async function uploadFile(file: File, bucket: string) {
   const supabase = await createClient()
   const fileExt = file.name.split(".").pop()
   const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`
-  
+
   const arrayBuffer = await file.arrayBuffer()
   const buffer = Buffer.from(arrayBuffer)
 
@@ -20,19 +24,13 @@ async function uploadFile(file: File, bucket: string) {
     .from(bucket)
     .upload(fileName, buffer, {
       contentType: file.type || "image/jpeg",
-      duplex: 'half'
+      duplex: "half",
     })
   if (error || !data) return null
-  
+
   const { data: publicData } = supabase.storage.from(bucket).getPublicUrl(data.path)
   return publicData.publicUrl
 }
-
-import { generateReceiptPDF } from "@/src/lib/receipt"
-import { getPeriodLabel, getPeriodDateRange, MONTHS } from "@/src/lib/period"
-import { sendReceiptEmail } from "@/src/lib/email"
-import { sendWhatsAppMessage } from "@/src/lib/whatsapp"
-import { parseCurrency } from "@/lib/utils"
 
 export async function addTenant(formData: FormData) {
   const name = formData.get("name") as string
@@ -70,20 +68,25 @@ export async function addTenant(formData: FormData) {
     // 1. Buat data Penghuni
     const newTenant = await tx.tenant.create({
       data: {
-        name, nik, phone, email,
+        name,
+        nik,
+        phone,
+        email,
         password: passwordHashed,
-        gender, address, roomId,
+        gender,
+        address,
+        roomId,
         joinDate,
         ktpPhoto: ktpUrl,
         photo: photoUrl,
       },
-      include: { room: true }
+      include: { room: { include: { kost: true } } },
     })
 
     // 2. Tandai Kamar menjadi TERISI
     await tx.room.update({
       where: { id: roomId },
-      data: { status: "TERISI" }
+      data: { status: "TERISI" },
     })
 
     // 3. Catat Pembayaran Sewa Perdana LUNAS (Bayar Dulu Baru Nempatin)
@@ -100,8 +103,8 @@ export async function addTenant(formData: FormData) {
           paymentDate: new Date(),
           method,
           status: "LUNAS",
-          proofUrl: proofUrl || null
-        }
+          proofUrl: proofUrl || null,
+        },
       })
     }
 
@@ -111,16 +114,19 @@ export async function addTenant(formData: FormData) {
   // 4. Generate Kuitansi PDF & Kirim Notifikasi Email / WA jika ada pembayaran
   if (result.payment) {
     try {
+      const kostName = result.tenant.room?.kost?.name || "KOST BU WATI"
+      const roomNum = result.tenant.room?.number || "-"
       const pdfBuffer = generateReceiptPDF({
         paymentId: result.payment.id,
         tenantName: result.tenant.name,
-        roomNumber: result.tenant.room.number,
+        roomNumber: roomNum,
         monthName: MONTHS[startMonth - 1],
         year: startYear,
         periodLabel,
         amount,
         paymentDate: result.payment.paymentDate,
-        method
+        method,
+        kostName,
       })
 
       const supabase = await createClient()
@@ -130,7 +136,7 @@ export async function addTenant(formData: FormData) {
         .from("payments")
         .upload(receiptPath, pdfBuffer, {
           contentType: "application/pdf",
-          duplex: "half"
+          duplex: "half",
         })
 
       let receiptUrl = proofUrl || undefined
@@ -140,7 +146,7 @@ export async function addTenant(formData: FormData) {
 
         await prisma.payment.update({
           where: { id: result.payment.id },
-          data: { proofUrl: receiptUrl }
+          data: { proofUrl: receiptUrl },
         })
       }
 
@@ -149,21 +155,15 @@ export async function addTenant(formData: FormData) {
         await sendReceiptEmail({
           to: result.tenant.email,
           tenantName: result.tenant.name,
-          roomNumber: result.tenant.room.number,
+          roomNumber: roomNum,
           period: periodLabel,
           amount,
           paymentDate: result.payment.paymentDate,
           method,
           receiptPdfBuffer: pdfBuffer,
-          receiptUrl
+          receiptUrl,
+          kostName,
         })
-      }
-
-      // Kirim WhatsApp (Backup)
-      if (result.tenant.phone) {
-        const formattedAmount = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)
-        const message = `Halo ${result.tenant.name},\n\nSelamat datang di *KOST BU WATI*! Pembayaran sewa perdana Anda untuk periode *${periodLabel}* sebesar *${formattedAmount}* telah LUNAS.\n\nKuitansi digital resmi telah terlampir. Anda kini resmi dapat menempati Kamar ${result.tenant.room.number}. Terima kasih.`
-        await sendWhatsAppMessage(result.tenant.phone, message, receiptUrl)
       }
     } catch (err) {
       console.error("Gagal mengirim kuitansi pembayaran perdana:", err)
@@ -171,6 +171,9 @@ export async function addTenant(formData: FormData) {
   }
 
   // Revalidate halaman terkait
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/penghuni")
   revalidatePath("/dashboard/penghuni/tambah")
   revalidatePath("/dashboard/kamar")
@@ -212,9 +215,8 @@ export async function updateTenant(id: string, formData: FormData) {
     uploadFile(ktpFile, "tenants"),
   ])
   const joinDate = new Date(joinDateValue)
-  const leaveDate = status === "TIDAK_AKTIF" && leaveDateValue
-    ? new Date(leaveDateValue)
-    : null
+  const leaveDate =
+    status === "TIDAK_AKTIF" && leaveDateValue ? new Date(leaveDateValue) : null
 
   await prisma.$transaction(async (tx) => {
     await tx.tenant.update({
@@ -226,7 +228,7 @@ export async function updateTenant(id: string, formData: FormData) {
         email: email || null,
         gender,
         address,
-        roomId,
+        roomId: status === "TIDAK_AKTIF" ? null : roomId,
         status,
         joinDate,
         leaveDate,
@@ -236,7 +238,7 @@ export async function updateTenant(id: string, formData: FormData) {
       },
     })
 
-    if (existingTenant.roomId !== roomId) {
+    if (existingTenant.roomId && existingTenant.roomId !== roomId) {
       await tx.room.update({
         where: { id: existingTenant.roomId },
         data: { status: "KOSONG" },
@@ -247,13 +249,38 @@ export async function updateTenant(id: string, formData: FormData) {
       where: { id: roomId },
       data: { status: status === "AKTIF" ? "TERISI" : "KOSONG" },
     })
+
+    if (status === "TIDAK_AKTIF") {
+      await tx.payment.updateMany({
+        where: {
+          tenantId: id,
+          status: "SEBAGIAN",
+          refundStatus: "NONE",
+        },
+        data: {
+          refundStatus: "APPROVED",
+          refundReason: "Penghuni dinonaktifkan / reservasi sebelumnya dibatalkan.",
+        },
+      })
+      await tx.payment.deleteMany({
+        where: {
+          tenantId: id,
+          status: "BELUM_BAYAR",
+        },
+      })
+    }
   })
 
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/penghuni")
   revalidatePath(`/dashboard/penghuni/${id}`)
   revalidatePath(`/dashboard/penghuni/edit/${id}`)
   revalidatePath("/dashboard/kamar")
   revalidatePath("/dashboard/pembayaran")
+  revalidatePath("/dashboard/reservasi")
+  revalidatePath("/tenant/dashboard")
   revalidatePath("/dashboard")
   redirect(`/dashboard/penghuni/${id}`)
 }
@@ -267,17 +294,17 @@ export async function removeTenant(formData: FormData) {
     // 1. Cari semua payment milik tenant ini
     const payments = await tx.payment.findMany({
       where: { tenantId: id },
-      select: { id: true }
+      select: { id: true },
     })
-    const paymentIds = payments.map(p => p.id)
+    const paymentIds = payments.map((p) => p.id)
 
     // 2. Hapus installment jika ada
     if (paymentIds.length > 0) {
       await tx.paymentInstallment.deleteMany({
-        where: { paymentId: { in: paymentIds } }
+        where: { paymentId: { in: paymentIds } },
       })
       await tx.payment.deleteMany({
-        where: { id: { in: paymentIds } }
+        where: { id: { in: paymentIds } },
       })
     }
 
@@ -289,7 +316,10 @@ export async function removeTenant(formData: FormData) {
       await tx.room.update({ where: { id: roomId }, data: { status: "KOSONG" } })
     }
   })
-  
+
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/penghuni")
   revalidatePath("/dashboard/penghuni/tambah")
   revalidatePath("/dashboard/kamar")
@@ -301,16 +331,16 @@ export async function checkoutTenant(formData: FormData) {
   const id = formData.get("id") as string
   let roomId = formData.get("roomId") as string
   const leaveDateStr = formData.get("leaveDate") as string
-  
+
   const leaveDate = leaveDateStr ? new Date(leaveDateStr) : new Date()
 
   // Ambil data tenant untuk memastikan roomId selalu akurat
   if (!roomId && id) {
     const tenant = await prisma.tenant.findUnique({
       where: { id },
-      select: { roomId: true }
+      select: { roomId: true },
     })
-    if (tenant) roomId = tenant.roomId
+    if (tenant?.roomId) roomId = tenant.roomId
   }
 
   // Ubah status Penghuni jadi TIDAK_AKTIF dan kosongkan Kamar
@@ -319,21 +349,45 @@ export async function checkoutTenant(formData: FormData) {
       where: { id },
       data: {
         status: "TIDAK_AKTIF",
-        leaveDate: leaveDate
-      }
+        roomId: null,
+        leaveDate: leaveDate,
+      },
     })
 
     if (roomId) {
-      await tx.room.update({ 
-        where: { id: roomId }, 
-        data: { status: "KOSONG" } 
+      await tx.room.update({
+        where: { id: roomId },
+        data: { status: "KOSONG" },
       })
     }
+
+    await tx.payment.updateMany({
+      where: {
+        tenantId: id,
+        status: "SEBAGIAN",
+        refundStatus: "NONE",
+      },
+      data: {
+        refundStatus: "APPROVED",
+        refundReason: "Penghuni checkout / reservasi sebelumnya dibatalkan.",
+      },
+    })
+    await tx.payment.deleteMany({
+      where: {
+        tenantId: id,
+        status: "BELUM_BAYAR",
+      },
+    })
   })
 
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/penghuni")
   revalidatePath("/dashboard/penghuni/tambah")
   revalidatePath("/dashboard/kamar")
   revalidatePath("/dashboard/pembayaran")
+  revalidatePath("/dashboard/reservasi")
+  revalidatePath("/tenant/dashboard")
   revalidatePath("/dashboard")
 }

@@ -1,6 +1,20 @@
 import prisma from "@/lib/prisma"
+import { getActiveKostId } from "@/src/lib/kost-context"
 
 export async function getDashboardStats() {
+  const kostId = await getActiveKostId()
+  if (!kostId) {
+    return {
+      totalRooms: 0,
+      emptyRooms: 0,
+      occupiedRooms: 0,
+      totalTenants: 0,
+      revenue: 0,
+      cashRevenue: 0,
+      expenses: 0,
+    }
+  }
+
   const now = new Date()
   const currentMonth = now.getMonth() + 1
   const currentYear = now.getFullYear()
@@ -12,16 +26,22 @@ export async function getDashboardStats() {
   // Indeks bulan berjalan dalam hitungan total bulan (contoh: 2026 * 12 + 9 untuk Oktober 2026)
   const currentMonthIndex = (currentYear * 12) + (currentMonth - 1)
 
-  // Ambil data ruangan, penghuni, pembayaran lunas, dan pengeluaran secara paralel
+  // Ambil data ruangan, penghuni, pembayaran lunas, dan pengeluaran secara paralel (terfilter per kostId)
   const [totalRooms, emptyRooms, occupiedRooms, totalTenants, paidPayments, currentMonthCash, currentMonthExpenses] = await Promise.all([
-    prisma.room.count(),
-    prisma.room.count({ where: { status: "KOSONG" } }),
-    prisma.room.count({ where: { status: "TERISI" } }),
-    prisma.tenant.count({ where: { status: "AKTIF" } }),
+    prisma.room.count({ where: { kostId } }),
+    prisma.room.count({ where: { kostId, status: "KOSONG" } }),
+    prisma.room.count({ where: { kostId, status: "TERISI" } }),
+    prisma.tenant.count({ where: { status: "AKTIF", room: { kostId } } }),
     // Ambil semua pembayaran yang berstatus LUNAS atau SEBAGIAN untuk dihitung prorata
+    // Kecualikan reservasi yang sedang diajukan batal atau sudah direfund
     prisma.payment.findMany({
       where: {
-        status: { in: ["LUNAS", "SEBAGIAN"] }
+        status: { in: ["LUNAS", "SEBAGIAN"] },
+        tenant: { room: { kostId } },
+        OR: [
+          { refundStatus: null },
+          { refundStatus: { notIn: ["REQUESTED", "APPROVED"] } },
+        ],
       },
       select: {
         month: true,
@@ -38,12 +58,18 @@ export async function getDashboardStats() {
         month: currentMonth,
         year: currentYear,
         status: "LUNAS",
+        tenant: { room: { kostId } },
+        OR: [
+          { refundStatus: null },
+          { refundStatus: { notIn: ["REQUESTED", "APPROVED"] } },
+        ],
       },
       _sum: { amount: true },
     }),
     // Pengeluaran operasional bulan ini
     prisma.expense.aggregate({
       where: {
+        kostId,
         date: {
           gte: startDate,
           lte: endDate,
@@ -53,9 +79,6 @@ export async function getDashboardStats() {
     })
   ])
 
-  // Hitung Pendapatan Sewa Prorata untuk Bulan Ini:
-  // Sebuah pembayaran mencakup bulan berjalan jika:
-  // startIndex <= currentMonthIndex < endIndex
   let proratedRevenue = 0
   for (const p of paidPayments) {
     const duration = p.durationMonth && p.durationMonth > 0 ? p.durationMonth : 1
@@ -63,7 +86,6 @@ export async function getDashboardStats() {
     const endIndex = startIndex + duration
 
     if (currentMonthIndex >= startIndex && currentMonthIndex < endIndex) {
-      // Ambil nilai nominal yang efektif (jika LUNAS pakai amount, jika SEBAGIAN pakai paidAmount)
       const effectiveAmount = p.status === "LUNAS" ? p.amount : (p.paidAmount || 0)
       if (effectiveAmount > 0) {
         proratedRevenue += (effectiveAmount / duration)
@@ -83,22 +105,31 @@ export async function getDashboardStats() {
 }
 
 export async function getRevenueChartData() {
+  const kostId = await getActiveKostId()
   const currentYear = new Date().getFullYear()
   const currentMonth = new Date().getMonth() + 1
-  
-  // Ambil semua pembayaran lunas atau cicilan
-  const payments = await prisma.payment.findMany({
-    where: { status: { in: ["LUNAS", "SEBAGIAN"] } },
-    select: { month: true, year: true, durationMonth: true, amount: true, paidAmount: true, status: true }
-  })
 
-  // Inisialisasi array 12 bulan (Jan - Des)
   const monthlyData = Array.from({ length: 12 }, (_, i) => ({
     name: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"][i],
     total: 0
   }))
 
-  // Hitung pendapatan prorata untuk setiap bulan (0 - 11) di tahun berjalan
+  if (!kostId) {
+    return monthlyData.slice(0, currentMonth)
+  }
+
+  const payments = await prisma.payment.findMany({
+    where: {
+      status: { in: ["LUNAS", "SEBAGIAN"] },
+      tenant: { room: { kostId } },
+      OR: [
+        { refundStatus: null },
+        { refundStatus: { notIn: ["REQUESTED", "APPROVED"] } },
+      ],
+    },
+    select: { month: true, year: true, durationMonth: true, amount: true, paidAmount: true, status: true }
+  })
+
   for (let m = 0; m < 12; m++) {
     const targetMonthIndex = (currentYear * 12) + m
     let monthlySum = 0
@@ -119,6 +150,5 @@ export async function getRevenueChartData() {
     monthlyData[m].total = Math.round(monthlySum)
   }
 
-  // Tampilkan data sampai bulan saat ini agar grafik realistis
   return monthlyData.slice(0, currentMonth)
 }

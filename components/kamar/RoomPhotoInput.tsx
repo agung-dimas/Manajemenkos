@@ -3,7 +3,7 @@
 import { useState, useRef, ChangeEvent } from "react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { UploadCloud, Image as ImageIcon, X, CheckCircle2, Sparkles, RefreshCw } from "lucide-react"
+import { UploadCloud, Image as ImageIcon, X, CheckCircle2, RefreshCw } from "lucide-react"
 
 interface RoomPhotoInputProps {
   initialPhoto?: string | null
@@ -213,7 +213,7 @@ export function RoomPhotoInput({ initialPhoto }: RoomPhotoInputProps) {
               </div>
               {originalSize && compressedSize && (
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded w-full justify-center border border-emerald-200 dark:border-emerald-800">
-                  <Sparkles className="h-3 w-3" />
+                  <CheckCircle2 className="h-3 w-3" />
                   <span>
                     {formatBytes(originalSize)} &rarr; {formatBytes(compressedSize)} (Siap Unggah)
                   </span>

@@ -12,6 +12,7 @@ interface ReceiptData {
   method: string | null
   installmentAmount?: number // Jika ini kuitansi cicilan
   remainingBalance?: number  // Sisa tagihan
+  kostName?: string
 }
 
 export function generateReceiptPDF(data: ReceiptData): Buffer {
@@ -30,7 +31,7 @@ export function generateReceiptPDF(data: ReceiptData): Buffer {
   doc.setFont("helvetica", "bold")
   doc.setFontSize(14)
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-  doc.text("KOST BUWATI", 10, 15)
+  doc.text((data.kostName || "KOST BU WATI").toUpperCase(), 10, 15)
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(8)

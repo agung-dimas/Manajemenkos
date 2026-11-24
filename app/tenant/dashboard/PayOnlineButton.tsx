@@ -1,9 +1,17 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { CreditCard, Loader2, ArrowUpRight, Sparkles } from "lucide-react"
-import { createPaymentCheckout } from "@/src/actions/pakasir.action"
+import { CreditCard, Loader2, ArrowUpRight, Calendar, Check } from "lucide-react"
+import {
+  createMidtransPaymentCheckout,
+  confirmMidtransPaymentAction,
+} from "@/src/actions/midtrans.action"
+import {
+  loadMidtransSnapScript,
+  MidtransSimulationModal,
+} from "@/src/components/payment/midtrans-snap-helper"
 import { MonthStepper } from "@/components/ui/month-stepper"
 
 interface PayOnlineButtonProps {
@@ -23,8 +31,10 @@ export function PayOnlineButton({
   allowCustomMonths = false,
   className,
 }: PayOnlineButtonProps) {
+  const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [selectedMonths, setSelectedMonths] = useState<number>(initialMonths || 1)
+  const [simOrderId, setSimOrderId] = useState<string | null>(null)
 
   const effectivePrice = monthlyPrice || amount
   const displayAmount = allowCustomMonths
@@ -42,20 +52,70 @@ export function PayOnlineButton({
   const handlePay = async () => {
     setIsLoading(true)
     try {
-      const res = await createPaymentCheckout(
+      const res = await createMidtransPaymentCheckout(
         paymentId,
         allowCustomMonths ? selectedMonths : undefined
       )
-      if (res.success && res.paymentLink) {
-        // Arahkan penghuni ke halaman pembayaran Pakasir
-        window.location.href = res.paymentLink
-      } else {
-        alert(res.error || "Gagal membuka halaman pembayaran. Silakan hubungi admin.")
+
+      if (!res.success) {
+        alert(res.error || "Gagal membuka halaman pembayaran Midtrans.")
+        return
+      }
+
+      // Jika berjalan dalam mode simulasi (MIDTRANS_SERVER_KEY belum diisi di .env)
+      if (res.isSimulation && res.orderId) {
+        setSimOrderId(res.orderId)
+        return
+      }
+
+      // Jika menggunakan Midtrans Snap JS Pop-up (token + clientKey tersedia)
+      if (res.token && res.clientKey) {
+        const scriptReady = await loadMidtransSnapScript(
+          res.clientKey,
+          Boolean(res.isProduction)
+        )
+        if (scriptReady && window.snap) {
+          window.snap.pay(res.token, {
+            onSuccess: async (result: any) => {
+              await confirmMidtransPaymentAction(
+                paymentId,
+                result?.order_id || res.orderId || "",
+                result?.payment_type
+              )
+              router.refresh()
+            },
+            onPending: () => {
+              router.refresh()
+            },
+            onError: (err: any) => {
+              console.error("[Midtrans Snap Error]", err)
+              alert("Pembayaran Midtrans gagal diproses. Silakan coba kembali.")
+            },
+          })
+          return
+        }
+      }
+
+      // Fallback redirect ke halaman Midtrans Snap VTWeb jika clientKey tidak disetel
+      if (res.redirectUrl) {
+        window.location.href = res.redirectUrl
+        return
       }
     } catch (err: any) {
-      alert(err.message || "Terjadi kesalahan saat memproses pembayaran online.")
+      alert(err.message || "Terjadi kesalahan saat memproses pembayaran Midtrans.")
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleConfirmSimulation = async (methodType: string) => {
+    if (!simOrderId) return
+    const res = await confirmMidtransPaymentAction(paymentId, simOrderId, methodType)
+    if (res.success) {
+      setSimOrderId(null)
+      router.refresh()
+    } else {
+      alert(res.error || "Gagal memverifikasi pembayaran.")
     }
   }
 
@@ -65,7 +125,7 @@ export function PayOnlineButton({
         <div className="p-3 rounded-lg border bg-background/80 dark:bg-zinc-900/60 space-y-2 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" /> Mau Bayar Langsung Berapa Bulan?
+              <Calendar className="h-3.5 w-3.5 text-primary" /> Pilih Durasi Pembayaran Sewa
             </span>
             <span className="text-[11px] text-muted-foreground">
               Tarif {formatRupiah(effectivePrice)}/bln
@@ -97,18 +157,32 @@ export function PayOnlineButton({
         {isLoading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Menghubungkan ke Pakasir...</span>
+            <span>Menghubungkan ke Midtrans...</span>
           </>
         ) : (
           <>
             <CreditCard className="h-4 w-4" />
             <span>
-              Bayar Online Sekarang ({formatRupiah(displayAmount)})
+              Bayar Online via Midtrans ({formatRupiah(displayAmount)})
             </span>
             <ArrowUpRight className="h-3.5 w-3.5 opacity-80" />
           </>
         )}
       </Button>
+
+      <p className="text-[11px] text-center text-emerald-600 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1 w-full">
+        <Check className="h-3.5 w-3.5" />
+        <span>Bebas biaya admin (Rp 0) untuk penghuni</span>
+      </p>
+
+      <MidtransSimulationModal
+        open={Boolean(simOrderId)}
+        onClose={() => setSimOrderId(null)}
+        orderId={simOrderId || ""}
+        amount={displayAmount}
+        itemName={`Tagihan Sewa Kamar (${selectedMonths} Bulan)`}
+        onConfirmSuccess={handleConfirmSimulation}
+      />
     </div>
   )
 }

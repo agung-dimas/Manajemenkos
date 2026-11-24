@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, CreditCard, ShieldCheck, Loader2, Sparkles, Building, Calendar, Receipt } from "lucide-react"
+import { ChevronLeft, CreditCard, ShieldCheck, Loader2, ListChecks, Building, Calendar, Receipt } from "lucide-react"
 import { getPeriodLabel, getPeriodDateRange } from "@/src/lib/period"
 import { FacilityIcon } from "@/components/kamar/FacilityIcon"
 import { getIconForFacility } from "@/src/lib/facilities"
@@ -246,7 +246,7 @@ export function TambahPenghuniForm({ availableRooms, defaultRoomId }: TambahPeng
             <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-primary" /> Rincian Fasilitas & Inventaris Kamar {selectedRoom.number}
+                  <ListChecks className="h-3.5 w-3.5 text-primary" /> Rincian Fasilitas & Inventaris Kamar {selectedRoom.number}
                 </span>
                 <span className="text-[11px] text-muted-foreground font-medium">
                   {selectedRoom.facilities?.length || 0} barang disediakan

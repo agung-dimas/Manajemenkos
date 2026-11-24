@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home } from "lucide-react"
+import { Home, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navGroups = [
@@ -10,6 +10,7 @@ const navGroups = [
     label: "Menu Utama",
     items: [
       { title: "Dashboard", href: "/tenant/dashboard", icon: Home },
+      { title: "Cari Kamar Kost", href: "/", icon: Search },
     ]
   }
 ]

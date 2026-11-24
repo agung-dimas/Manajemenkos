@@ -24,7 +24,7 @@ export default async function EditPenghuniPage({ params }: EditPenghuniPageProps
     notFound()
   }
 
-  const rooms = await getRoomsForTenantEdit(tenant.roomId)
+  const rooms = await getRoomsForTenantEdit(tenant.roomId || "")
   const updateTenantWithId = updateTenant.bind(null, tenant.id)
 
   return (
@@ -71,7 +71,7 @@ export default async function EditPenghuniPage({ params }: EditPenghuniPageProps
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="roomId">Kamar</Label>
-              <select id="roomId" name="roomId" defaultValue={tenant.roomId} required className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <select id="roomId" name="roomId" defaultValue={tenant.roomId || ""} required className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {rooms.map((room) => <option key={room.id} value={room.id}>Kamar {room.number} - Rp {room.price.toLocaleString("id-ID")}</option>)}
               </select>
             </div>

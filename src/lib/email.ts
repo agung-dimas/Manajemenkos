@@ -77,7 +77,9 @@ export async function sendReceiptEmail(params: {
   method: string | null
   receiptPdfBuffer?: Buffer
   receiptUrl?: string
+  kostName?: string
 }) {
+  const kostTitle = (params.kostName || "KOST BU WATI").toUpperCase()
   const formattedAmount = new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
@@ -114,7 +116,7 @@ export async function sendReceiptEmail(params: {
     <body>
       <div class="card">
         <div class="header">
-          <h1>KOST BU WATI</h1>
+          <h1>${kostTitle}</h1>
           <p>Kuitansi Digital Pembayaran Resmi</p>
         </div>
         <div class="content">
@@ -156,7 +158,7 @@ export async function sendReceiptEmail(params: {
           <p style="font-size: 12px; color: #64748b; text-align: center; margin-top: 14px;">Dokumen bukti kuitansi resmi dalam format PDF juga telah dilampirkan pada email ini.</p>
         </div>
         <div class="footer">
-          <p>KOST BU WATI — Sistem Manajemen Kost Terpadu</p>
+          <p>${kostTitle} — Sistem Manajemen Kost Terpadu</p>
           <p>Email ini dikirim secara otomatis. Simpan email ini sebagai bukti transaksi resmi Anda.</p>
         </div>
       </div>
@@ -193,7 +195,9 @@ export async function sendInvoiceEmail(params: {
   invoiceNumber: string
   invoicePdfBuffer?: Buffer
   invoiceUrl?: string
+  kostName?: string
 }) {
+  const kostTitle = (params.kostName || "KOST BU WATI").toUpperCase()
   const formattedAmount = new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
@@ -227,7 +231,7 @@ export async function sendInvoiceEmail(params: {
     <body>
       <div class="card">
         <div class="header">
-          <h1>KOST BU WATI</h1>
+          <h1>${kostTitle}</h1>
           <p>Surat Tagihan Pembayaran Sewa Kost</p>
         </div>
         <div class="content">
@@ -269,7 +273,7 @@ export async function sendInvoiceEmail(params: {
           ` : ""}
         </div>
         <div class="footer">
-          <p>KOST BU WATI — Sistem Manajemen Kost Terpadu</p>
+          <p>${kostTitle} — Sistem Manajemen Kost Terpadu</p>
           <p>Email ini dikirim secara otomatis sebagai pengingat tagihan sewa Anda.</p>
         </div>
       </div>
@@ -306,7 +310,9 @@ export async function sendInstallmentReceiptEmail(params: {
   isLunas: boolean
   receiptPdfBuffer?: Buffer
   receiptUrl?: string
+  kostName?: string
 }) {
+  const kostTitle = (params.kostName || "KOST BU WATI").toUpperCase()
   const formattedAmount = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(params.amount)
   const formattedRemaining = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(params.remainingBalance)
 
@@ -327,7 +333,7 @@ export async function sendInstallmentReceiptEmail(params: {
     <body>
       <div class="card">
         <div class="header">
-          <h2 style="margin:0;">KOST BU WATI</h2>
+          <h2 style="margin:0;">${kostTitle}</h2>
           <p style="margin:4px 0 0; font-size:13px;">Kuitansi Setoran Cicilan Sewa</p>
         </div>
         <div class="content">
@@ -348,7 +354,7 @@ export async function sendInstallmentReceiptEmail(params: {
           <p style="font-size:12px; color:#64748b;">Kuitansi resmi PDF telah terlampir pada email ini.</p>
         </div>
         <div class="footer">
-          KOST BU WATI — Sistem Manajemen Kost Terpadu
+          ${kostTitle} — Sistem Manajemen Kost Terpadu
         </div>
       </div>
     </body>

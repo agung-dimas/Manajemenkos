@@ -88,7 +88,7 @@ export default async function PenghuniDetailPage({ params }: PenghuniDetailPageP
             <CardContent className="grid gap-5 sm:grid-cols-2">
               <Info label="NIK" value={tenant.nik} />
               <Info label="Jenis Kelamin" value={tenant.gender || "-"} />
-              <Info label="Kamar" value={`Kamar ${tenant.room.number}`} href={`/dashboard/kamar/${tenant.room.id}`} />
+              <Info label="Kamar" value={tenant.room ? `Kamar ${tenant.room.number}` : "Belum Ada Kamar"} href={tenant.room ? `/dashboard/kamar/${tenant.room.id}` : undefined} />
               <Info label="Tanggal Masuk" value={formatDate(tenant.joinDate)} />
               <Info label="Tanggal Keluar" value={formatDate(tenant.leaveDate)} />
               <Info label="Terakhir Diperbarui" value={formatDate(tenant.updatedAt)} />
@@ -110,7 +110,11 @@ export default async function PenghuniDetailPage({ params }: PenghuniDetailPageP
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-semibold">{formatCurrency(payment.amount)}</span>
-                        <Badge variant={payment.status === "LUNAS" ? "default" : "secondary"}>{payment.status.replace("_", " ")}</Badge>
+                        {payment.refundStatus === "REQUESTED" || payment.refundStatus === "APPROVED" ? (
+                          <Badge variant="secondary">DIBATALKAN</Badge>
+                        ) : (
+                          <Badge variant={payment.status === "LUNAS" ? "default" : "secondary"}>{payment.status.replace("_", " ")}</Badge>
+                        )}
                       </div>
                     </div>
                   ))}

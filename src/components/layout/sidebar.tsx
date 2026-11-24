@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, Bed, Users, CreditCard, FileText, Settings, Receipt } from "lucide-react"
+import { LayoutDashboard, Bed, Users, CreditCard, FileText, Settings, Receipt, Wallet, Layers, Megaphone, CalendarCheck } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navGroups = [
@@ -16,8 +16,11 @@ const navGroups = [
     label: "Manajemen",
     items: [
       { title: "Kamar", href: "/dashboard/kamar", icon: Bed },
+      { title: "Promosi Iklan", href: "/dashboard/promosi", icon: Megaphone },
+      { title: "Reservasi", href: "/dashboard/reservasi", icon: CalendarCheck },
       { title: "Penghuni", href: "/dashboard/penghuni", icon: Users },
       { title: "Pembayaran", href: "/dashboard/pembayaran", icon: CreditCard },
+      { title: "Saldo & Pencairan", href: "/dashboard/pencairan", icon: Wallet },
       { title: "Pengeluaran", href: "/dashboard/pengeluaran", icon: Receipt },
     ]
   },
@@ -25,6 +28,7 @@ const navGroups = [
     label: "Sistem & Laporan",
     items: [
       { title: "Laporan", href: "/dashboard/laporan", icon: FileText },
+      { title: "Paket & Langganan", href: "/dashboard/langganan", icon: Layers },
       { title: "Pengaturan", href: "/dashboard/pengaturan", icon: Settings },
     ]
   }
@@ -47,7 +51,10 @@ export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
           )}
           <div className="grid gap-1">
             {group.items.map((item) => {
-              const isActive = pathname === item.href
+              const isActive =
+                item.href === "/dashboard"
+                  ? pathname === item.href
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`)
               return (
                 <Link
                   key={item.href}

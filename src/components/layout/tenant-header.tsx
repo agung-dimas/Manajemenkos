@@ -1,15 +1,26 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, LogOut } from "lucide-react"
+import { Menu, LogOut, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet"
 import { TenantSidebar } from "./tenant-sidebar"
 import { ThemeToggle } from "../theme-toggle"
 import { logoutTenant } from "@/src/actions/tenant-auth.action"
+import { NotificationBell } from "@/src/components/layout/notification-bell"
+import type { AppNotificationItem } from "@/src/lib/notifications"
 
-export function TenantHeader() {
+export function TenantHeader({
+  notifications = [],
+  unreadNotificationCount = 0,
+  tenantName,
+}: {
+  notifications?: AppNotificationItem[]
+  unreadNotificationCount?: number
+  tenantName?: string
+}) {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
 
@@ -38,11 +49,34 @@ export function TenantHeader() {
       </Sheet>
 
       {/* Breadcrumb / Title */}
-      <div className="flex-1 text-sm font-medium text-muted-foreground">
-        <span className="hidden sm:inline">Selamat datang di </span>Portal Penghuni
+      <div className="flex-1 min-w-0 text-sm font-medium text-muted-foreground truncate">
+        <span className="hidden sm:inline">Selamat datang di </span>
+        <span className="font-semibold text-foreground">Portal Penghuni</span>
+        {tenantName && (
+          <span className="hidden md:inline text-xs text-muted-foreground">
+            {" "}
+            — {tenantName}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="hidden sm:inline-flex gap-1.5 text-xs border-emerald-500/30 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+        >
+          <Link href="/">
+            <Search className="h-3.5 w-3.5" />
+            <span>Cari Kamar Kost</span>
+          </Link>
+        </Button>
+        <NotificationBell
+          audience="TENANT"
+          initialItems={notifications}
+          initialUnreadCount={unreadNotificationCount}
+        />
         <ThemeToggle />
         <form action={logoutTenant}>
           <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-red-600">

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, Check, Sparkles } from "lucide-react"
+import { Plus, X, Check, ListChecks } from "lucide-react"
 
 interface FasilitasSelectorProps {
   initialFacilities?: string[]
@@ -49,7 +49,7 @@ export function FasilitasSelector({ initialFacilities = [] }: FasilitasSelectorP
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b pb-3">
         <div>
           <Label className="text-base font-semibold flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" /> Fasilitas & Inventaris Kamar
+            <ListChecks className="h-4 w-4 text-primary" /> Fasilitas & Inventaris Kamar
           </Label>
           <p className="text-xs text-muted-foreground mt-0.5">
             Pilih fasilitas bawaan atau tambahkan barang inventaris khusus yang disediakan pengelola.

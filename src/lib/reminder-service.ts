@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma"
 import { getReminderSettings } from "@/src/actions/settings.action"
-import { sendWhatsAppMessage } from "@/src/lib/whatsapp"
 import { generateInvoicePDF } from "@/src/lib/invoice"
 import { sendInvoiceEmail } from "@/src/lib/email"
 import { getPeriodLabel } from "@/src/lib/period"
@@ -15,7 +14,6 @@ export interface ReminderProcessResult {
   tenantName: string
   roomNumber: string
   email: string | null
-  phone: string | null
   invoiceNumber: string
   amount: number
   periodLabel: string
@@ -23,20 +21,16 @@ export interface ReminderProcessResult {
   daysLeft: number
   emailSent: boolean
   emailError?: string
-  waSent: boolean
-  waError?: string
   reason?: string
 }
 
 export async function processPaymentReminders(options?: {
   force?: boolean
-  checkHour?: boolean
 }) {
   const settings = await getReminderSettings()
   const force = options?.force ?? false
-  const checkHour = options?.checkHour ?? false
 
-  // Format tanggal & jam saat ini di WIB (Jakarta)
+  // Format tanggal saat ini di WIB (Jakarta)
   const now = new Date()
   const jakartaDateStr = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
@@ -44,55 +38,6 @@ export async function processPaymentReminders(options?: {
     month: "2-digit",
     day: "2-digit"
   }).format(now) // "YYYY-MM-DD"
-
-  const currentWibHour = parseInt(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Jakarta",
-      hour: "numeric",
-      hour12: false
-    }).format(now),
-    10
-  )
-
-  const currentWibMinute = parseInt(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Jakarta",
-      minute: "numeric"
-    }).format(now),
-    10
-  )
-
-  // Target waktu dalam menit sejak 00:00 hari ini
-  const targetMinute = settings.reminderMinute ?? 0
-  const targetTotalMinutes = settings.reminderHour * 60 + targetMinute
-  const currentTotalMinutes = currentWibHour * 60 + currentWibMinute
-
-  // Waktu cocok jika saat ini tepat pada menit target (atau dalam toleransi 5 menit untuk mengantisipasi jeda cron)
-  const isTimeMatched =
-    currentTotalMinutes >= targetTotalMinutes &&
-    currentTotalMinutes < targetTotalMinutes + 5
-
-  // Jika checkHour diaktifkan dan bukan force:
-  // Verifikasi apakah waktu saat ini sudah sesuai dengan jadwal di pengaturan
-  if (checkHour && !force) {
-    if (!isTimeMatched) {
-      const scheduledTimeStr = `${settings.reminderHour.toString().padStart(2, "0")}:${targetMinute.toString().padStart(2, "0")} WIB`
-      const currentTimeStr = `${currentWibHour.toString().padStart(2, "0")}:${currentWibMinute.toString().padStart(2, "0")} WIB`
-      return {
-        success: true,
-        executed: false,
-        skipped: true,
-        currentHourWib: currentWibHour,
-        currentMinuteWib: currentWibMinute,
-        scheduledHourWib: settings.reminderHour,
-        scheduledMinuteWib: targetMinute,
-        message: `Bukan jadwal pengiriman. Saat ini pukul ${currentTimeStr}, sedangkan jadwal pengingat diatur untuk pukul ${scheduledTimeStr}.`,
-        processedCount: 0,
-        settings,
-        results: []
-      }
-    }
-  }
 
   const today = new Date(`${jakartaDateStr}T00:00:00+07:00`)
 
@@ -106,7 +51,9 @@ export async function processPaymentReminders(options?: {
   const activeTenants = await prisma.tenant.findMany({
     where: { status: "AKTIF" },
     include: {
-      room: true,
+      room: {
+        include: { kost: true }
+      },
       payments: {
         orderBy: { createdAt: "desc" }
       }
@@ -121,15 +68,21 @@ export async function processPaymentReminders(options?: {
     const joinDateObj = new Date(tenant.joinDate)
     const joinDay = !isNaN(joinDateObj.getTime()) ? joinDateObj.getDate() : 1
 
-    // 1. Cek apakah ada tagihan yang belum lunas (BELUM_BAYAR, TERKIRIM, SEBAGIAN, TERLAMBAT)
-    //    TERLAMBAT ikut dihitung agar sistem tidak membuat tagihan ganda untuk periode yang sama.
-    const unpaidPayment = tenant.payments.find(
-      (p) =>
-        p.status === "BELUM_BAYAR" ||
-        p.status === "TERKIRIM" ||
-        p.status === "SEBAGIAN" ||
-        p.status === "TERLAMBAT"
+    // 1. Kecualikan tagihan reservasi yang sudah dibatalkan / diajukan refund (REQUESTED / APPROVED)
+    const activePayments = tenant.payments.filter(
+      (p) => p.refundStatus !== "REQUESTED" && p.refundStatus !== "APPROVED"
     )
+    const newestActive = activePayments[0]
+
+    // Hanya anggap sebagai tagihan belum lunas jika tagihan aktif terbaru belum LUNAS
+    const unpaidPayment =
+      newestActive &&
+      (newestActive.status === "BELUM_BAYAR" ||
+        newestActive.status === "TERKIRIM" ||
+        newestActive.status === "SEBAGIAN" ||
+        newestActive.status === "TERLAMBAT")
+        ? newestActive
+        : undefined
 
     let targetPayment = unpaidPayment
     let targetMonth: number
@@ -142,7 +95,7 @@ export async function processPaymentReminders(options?: {
       dueDate = new Date(targetYear, targetMonth - 1, joinDay)
     } else {
       // 2. Jika tidak ada tagihan belum lunas, hitung periode tagihan berikutnya berdasarkan pembayaran lunas terakhir
-      const paidPayments = tenant.payments.filter((p) => p.status === "LUNAS")
+      const paidPayments = activePayments.filter((p) => p.status === "LUNAS")
 
       let nextMonth = today.getMonth() + 1
       let nextYear = today.getFullYear()
@@ -264,6 +217,8 @@ export async function processPaymentReminders(options?: {
     let invoiceUrl = targetPayment.invoiceUrl
     let pdfBuffer: Buffer | null = null
 
+    const kostName = tenant.room.kost?.name || "KOST BU WATI"
+
     try {
       pdfBuffer = generateInvoicePDF({
         invoiceNumber,
@@ -272,7 +227,8 @@ export async function processPaymentReminders(options?: {
         monthName: MONTHS[targetMonth - 1],
         year: targetYear,
         amount: billAmount,
-        dueDate
+        dueDate,
+        kostName
       })
 
       if (!invoiceUrl && pdfBuffer) {
@@ -295,8 +251,6 @@ export async function processPaymentReminders(options?: {
 
     let emailSent = false
     let emailError: string | undefined
-    let waSent = false
-    let waError: string | undefined
 
     // Kirim Email via Resend
     if (tenant.email && settings.emailReminderActive) {
@@ -310,7 +264,8 @@ export async function processPaymentReminders(options?: {
           dueDate,
           invoiceNumber,
           invoicePdfBuffer: pdfBuffer || undefined,
-          invoiceUrl: invoiceUrl || undefined
+          invoiceUrl: invoiceUrl || undefined,
+          kostName
         })
         emailSent = emailRes.success
         emailError = emailRes.success ? undefined : emailRes.error || "Resend menolak pengiriman email"
@@ -324,36 +279,8 @@ export async function processPaymentReminders(options?: {
       emailError = "Pengingat email sedang dinonaktifkan"
     }
 
-    // Kirim WhatsApp
-    if (tenant.phone && settings.whatsappReminderActive) {
-      try {
-        const daysNotice =
-          diffDays === 0
-            ? "⚠️ *HARI INI ADALAH HARI TERAKHIR JATUH TEMPO*"
-            : `⏳ *Jatuh tempo tersisa ${diffDays} hari lagi* (${dueDateStr})`
-
-        let message = `Halo *${tenant.name}*,\n\nIni adalah pengingat tagihan sewa kost untuk *Kamar ${tenant.room.number}* periode *${periodLabel}*.\n\n${daysNotice}\n\nNo. Invoice: *${invoiceNumber}*\nTotal Tagihan: *${formattedAmount}*\n\nSilakan selesaikan pembayaran ke rekening resmi kost sebelum tanggal jatuh tempo berakhir. Terima kasih!`
-
-        if (invoiceUrl) {
-          message += `\n\n📄 Unduh Dokumen Tagihan (PDF): ${invoiceUrl}`
-        }
-
-        const waRes = await sendWhatsAppMessage(tenant.phone, message, invoiceUrl || undefined)
-        waSent = waRes.success
-        waError = waRes.success ? undefined : waRes.error || "WhatsApp menolak pengiriman pesan"
-      } catch (e) {
-        waError = e instanceof Error ? e.message : "Terjadi kesalahan saat mengirim WhatsApp reminder"
-        console.error("Gagal kirim WA reminder:", e)
-      }
-    } else if (!tenant.phone) {
-      waError = "Nomor WhatsApp penghuni belum diisi"
-    } else {
-      waError = "Pengingat WhatsApp sedang dinonaktifkan"
-    }
-
-    // invoiceSentAt menandai reminder benar-benar terkirim melalui setidaknya satu kanal.
-    // Jika semua kanal gagal atau tidak aktif, cron berikutnya harus tetap mencoba.
-    if (emailSent || waSent) {
+    // invoiceSentAt menandai reminder email berhasil terkirim.
+    if (emailSent) {
       await prisma.payment.update({
         where: { id: targetPayment.id },
         data: {
@@ -366,8 +293,7 @@ export async function processPaymentReminders(options?: {
       console.error("Reminder tidak terkirim melalui kanal apa pun", {
         tenantId: tenant.id,
         invoiceNumber,
-        emailError,
-        waError
+        emailError
       })
     }
 
@@ -376,7 +302,6 @@ export async function processPaymentReminders(options?: {
       tenantName: tenant.name,
       roomNumber: tenant.room.number,
       email: tenant.email,
-      phone: tenant.phone,
       invoiceNumber,
       amount: billAmount,
       periodLabel,
@@ -384,8 +309,6 @@ export async function processPaymentReminders(options?: {
       daysLeft: diffDays,
       emailSent,
       emailError,
-      waSent,
-      waError
     })
   }
 

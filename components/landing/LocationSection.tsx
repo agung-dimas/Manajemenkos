@@ -15,14 +15,37 @@ interface LocationSectionProps {
   adminPhone?: string
   kostName?: string
   kostAddress?: string
+  ownerName?: string
+  ownerEmail?: string
+  surveyHours?: string
+  nearbyAccess?: string
 }
+
+const DEFAULT_NEARBY_LIST = [
+  "3 Menit ke Minimarket (Indomaret & Alfamart)",
+  "5 Menit ke Halte Transportasi Umum & Angkutan",
+  "7 Menit ke Kampus & Pusat Pendidikan",
+  "10 Menit ke Rumah Sakit & Fasilitas Kesehatan",
+  "Banyak Pilihan Tempat Makan & Laundry Kiloan",
+  "Jalan Masuk Lebar & Lingkungan Bebas Banjir",
+]
 
 export function LocationSection({
   adminPhone = "6282278557501",
   kostName = "Kost Bu Wati",
-  kostAddress = "Jl. Margonda Raya No. 100, Depok, Jawa Barat"
+  kostAddress = "Jl. Margonda Raya No. 100, Depok, Jawa Barat",
+  ownerName = "Pengelola Kost",
+  ownerEmail = "admin@kost.com",
+  surveyHours = "Senin – Minggu: 08:00 – 20:00 WIB (Mohon konfirmasi sebelum datang)",
+  nearbyAccess
 }: LocationSectionProps) {
   const cleanPhone = adminPhone.replace(/[^0-9]/g, "").replace(/^0/, "62")
+  const accessItems = nearbyAccess
+    ? nearbyAccess
+        .split("\n")
+        .map((line) => line.replace(/^[-•\d.]+\s*/, "").trim())
+        .filter(Boolean)
+    : DEFAULT_NEARBY_LIST
 
   return (
     <section id="lokasi" className="py-16 sm:py-20 lg:py-24 border-t border-border bg-background">
@@ -79,7 +102,7 @@ export function LocationSection({
                   <div>
                     <span className="font-semibold text-foreground block">Jam Pelayanan Survey:</span>
                     <span className="text-muted-foreground text-xs">
-                      Senin – Minggu: 08:00 – 20:00 WIB (Mohon konfirmasi sebelum datang)
+                      {surveyHours}
                     </span>
                   </div>
                 </div>
@@ -91,7 +114,7 @@ export function LocationSection({
                   <div>
                     <span className="font-semibold text-foreground block">Kontak WhatsApp Pengelola:</span>
                     <span className="text-muted-foreground text-xs font-mono">
-                      +{cleanPhone} (Ibu Wati)
+                      +{cleanPhone} ({ownerName})
                     </span>
                   </div>
                 </div>
@@ -101,9 +124,9 @@ export function LocationSection({
                     <Mail className="h-4 w-4" />
                   </div>
                   <div>
-                    <span className="font-semibold text-foreground block">Email Resmi:</span>
+                    <span className="font-semibold text-foreground block">Email Pengelola:</span>
                     <span className="text-muted-foreground text-xs">
-                      admin@kost.com / billing@koswati.web.id
+                      {ownerEmail}
                     </span>
                   </div>
                 </div>
@@ -112,14 +135,14 @@ export function LocationSection({
 
             <div className="pt-4 border-t border-border">
               <a
-                href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent("Halo Bu Wati, saya ingin bertanya tentang ketersediaan kamar kost dan jadwal survey lokasi. Terima kasih!")}`}
+                href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`Halo ${ownerName} (${kostName}), saya ingin bertanya tentang ketersediaan kamar kost dan jadwal survey lokasi. Terima kasih!`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full block"
               >
                 <Button className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs gap-2 shadow-xs">
                   <Phone className="h-4 w-4" />
-                  Chat WhatsApp Bu Wati Sekarang
+                  Chat WhatsApp {ownerName} Sekarang
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Button>
               </a>
@@ -138,14 +161,7 @@ export function LocationSection({
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                {[
-                  "3 Menit ke Minimarket (Indomaret & Alfamart)",
-                  "5 Menit ke Halte Transportasi Umum & Angkutan",
-                  "7 Menit ke Kampus & Pusat Pendidikan",
-                  "10 Menit ke Rumah Sakit & Fasilitas Kesehatan",
-                  "Banyak Pilihan Tempat Makan & Laundry Kiloan",
-                  "Jalan Masuk Lebar & Lingkungan Bebas Banjir",
-                ].map((item, idx) => (
+                {(accessItems.length > 0 ? accessItems : DEFAULT_NEARBY_LIST).map((item, idx) => (
                   <div
                     key={idx}
                     className="flex items-center gap-2.5 p-3 rounded-xl border border-border/80 bg-muted/20"

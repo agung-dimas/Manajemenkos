@@ -121,7 +121,7 @@ async function main() {
 
   // 2. Tambahkan 7 kamar baru (Kamar 04 s/d 10)
   for (const r of NEW_ROOMS) {
-    const existing = await prisma.room.findUnique({
+    const existing = await prisma.room.findFirst({
       where: { number: r.number }
     })
 
@@ -167,7 +167,7 @@ async function main() {
 
   // 3. Lengkapi foto & deskripsi kamar 01, 02, 03 jika masih kosong
   for (const upd of EXISTING_ROOM_UPDATES) {
-    const existing = await prisma.room.findUnique({
+    const existing = await prisma.room.findFirst({
       where: { number: upd.number },
       include: { facilities: true }
     })

@@ -1,12 +1,32 @@
+import { cookies } from "next/headers"
+import prisma from "@/lib/prisma"
+import { verifyTenantSession } from "@/src/lib/tenant-auth"
+import { getTenantNotifications } from "@/src/lib/notifications"
 import { TenantHeader } from "@/src/components/layout/tenant-header"
 import { TenantSidebar } from "@/src/components/layout/tenant-sidebar"
 import { Home } from "lucide-react"
 
-export default function TenantDashboardLayout({
+export const dynamic = "force-dynamic"
+
+export default async function TenantDashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const cookieStore = await cookies()
+  const token = cookieStore.get("tenant_session")?.value
+  const tenantId = verifyTenantSession(token)
+
+  const [tenant, notifData] = tenantId
+    ? await Promise.all([
+        prisma.tenant.findUnique({
+          where: { id: tenantId },
+          select: { name: true },
+        }),
+        getTenantNotifications(tenantId),
+      ])
+    : [null, { items: [], unreadCount: 0 }]
+
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[260px_1fr]">
       {/* Desktop Sidebar */}
@@ -24,7 +44,11 @@ export default function TenantDashboardLayout({
 
       {/* Main Content Area */}
       <div className="flex flex-col">
-        <TenantHeader />
+        <TenantHeader
+          tenantName={tenant?.name}
+          notifications={notifData.items}
+          unreadNotificationCount={notifData.unreadCount}
+        />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="max-w-4xl mx-auto space-y-6">
             {children}

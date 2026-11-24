@@ -20,42 +20,42 @@ export function LandingFooter() {
                 <Building2 className="h-4 w-4" />
               </div>
               <span className="font-bold text-sm tracking-tight text-foreground">
-                KOST BU WATI
+                NgekostHub Palembang — Platform Kost Kota Palembang
               </span>
             </Link>
             <p className="text-xs leading-relaxed max-w-sm">
-              Sistem manajemen kost modern dengan hunian bersih, fasilitas lengkap, dan pencatatan transaksi yang transparan.
+              Platform direktori pencarian kost dan sistem manajemen kost terpadu (SaaS) khusus untuk pemilik/pengelola kost serta penghuni di Kota Palembang.
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Menerapkan prinsip sewa di muka yang tertib, aman, dan nyaman untuk semua penghuni.
+              Kelola kamar, penghuni, tagihan otomatis WhatsApp/Email, dan laporan keuangan dalam satu dashboard.
             </p>
           </div>
 
           {/* Quick Nav */}
           <div className="space-y-3">
             <span className="font-semibold text-foreground text-xs uppercase tracking-wider block">
-              Navigasi Halaman
+              Layanan &amp; Bantuan
             </span>
             <ul className="space-y-2">
               <li>
-                <a href="#katalog-kamar" className="hover:text-foreground transition-colors">
-                  Katalog Kamar & Tarif
-                </a>
+                <Link href="/" className="hover:text-foreground transition-colors">
+                  Direktori Pencarian Kost
+                </Link>
               </li>
               <li>
-                <a href="#fasilitas" className="hover:text-foreground transition-colors">
-                  Fasilitas Unggulan
-                </a>
+                <Link href="/daftar-kost" className="hover:text-foreground transition-colors text-emerald-600 dark:text-emerald-400 font-semibold">
+                  Daftarkan Kost Anda (Gratis)
+                </Link>
               </li>
               <li>
-                <a href="#cara-reservasi" className="hover:text-foreground transition-colors">
-                  Panduan Cara Reservasi
-                </a>
+                <Link href="/faq" className="hover:text-foreground transition-colors">
+                  Pusat Bantuan &amp; Tanya Jawab (FAQ)
+                </Link>
               </li>
               <li>
-                <a href="#lokasi" className="hover:text-foreground transition-colors">
-                  Lokasi & Kontak
-                </a>
+                <Link href="/kebijakan-privasi" className="hover:text-foreground transition-colors">
+                  Kebijakan Privasi &amp; Ketentuan Refund
+                </Link>
               </li>
             </ul>
           </div>
@@ -63,7 +63,7 @@ export function LandingFooter() {
           {/* Access & Portals */}
           <div className="space-y-3">
             <span className="font-semibold text-foreground text-xs uppercase tracking-wider block">
-              Akses Sistem
+              Akses Pengguna
             </span>
             <ul className="space-y-2">
               <li>
@@ -76,12 +76,12 @@ export function LandingFooter() {
               </li>
               <li>
                 <Link href="/login" className="hover:text-foreground transition-colors">
-                  Login Pengelola / Admin
+                  Login Pengelola / Pemilik Kost
                 </Link>
               </li>
               <li>
                 <span className="text-[11px] text-muted-foreground block pt-2">
-                  Butuh bantuan reservasi? Silakan hubungi nomor WhatsApp pengelola.
+                  Butuh informasi kamar? Hubungi langsung pengelola pada halaman masing-masing kost.
                 </span>
               </li>
             </ul>
@@ -91,16 +91,25 @@ export function LandingFooter() {
 
         {/* Bottom Strip */}
         <div className="mt-12 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
-          <p>© {currentYear} Kost Bu Wati. Hak Cipta Dilindungi.</p>
+          <p>© {currentYear} NgekostHub. Hak Cipta Dilindungi.</p>
           
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Mode Tampilan:</span>
             <FooterThemeSwitch />
           </div>
 
-          <p className="flex items-center gap-1">
-            Hunian Kost Nyaman, Aman & Bersih
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/faq" className="hover:text-foreground transition-colors">
+              FAQ
+            </Link>
+            <span>•</span>
+            <Link
+              href="/kebijakan-privasi"
+              className="hover:text-foreground transition-colors"
+            >
+              Kebijakan Privasi &amp; Ketentuan
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

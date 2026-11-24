@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
 import prisma from "@/lib/prisma"
 import { signTenantSession } from "@/src/lib/tenant-auth"
 
@@ -63,5 +64,17 @@ export async function loginTenant(formData: FormData) {
 export async function logoutTenant() {
   const cookieStore = await cookies()
   cookieStore.delete("tenant_session")
+  revalidatePath("/")
+  revalidatePath("/iklan", "layout")
+  revalidatePath("/kost", "layout")
   redirect("/tenant/login")
+}
+
+export async function logoutTenantFromPublic() {
+  const cookieStore = await cookies()
+  cookieStore.delete("tenant_session")
+  revalidatePath("/")
+  revalidatePath("/iklan", "layout")
+  revalidatePath("/kost", "layout")
+  redirect("/")
 }

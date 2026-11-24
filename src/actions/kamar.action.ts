@@ -119,6 +119,9 @@ export async function addRoom(formData: FormData) {
     throw dbError
   }
 
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/kamar")
   revalidatePath("/dashboard/penghuni/tambah")
   redirect("/dashboard/kamar")
@@ -177,6 +180,9 @@ export async function editRoom(id: string, formData: FormData) {
     throw dbError
   }
 
+  revalidatePath("/")
+  revalidatePath("/dashboard/promosi")
+  revalidatePath("/iklan", "layout")
   revalidatePath("/dashboard/kamar")
   revalidatePath(`/dashboard/kamar/${id}`)
   revalidatePath("/dashboard/penghuni/tambah")
@@ -215,6 +221,9 @@ export async function removeRoom(id: string) {
   }
 
   if (isSuccess) {
+    revalidatePath("/")
+    revalidatePath("/dashboard/promosi")
+    revalidatePath("/iklan", "layout")
     revalidatePath("/dashboard/kamar")
     revalidatePath("/dashboard/penghuni/tambah")
     revalidatePath("/dashboard")

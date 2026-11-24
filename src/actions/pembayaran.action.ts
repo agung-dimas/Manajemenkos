@@ -5,7 +5,6 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/src/lib/supabase/server"
 import prisma from "@/lib/prisma"
 import { PaymentStatus } from "@prisma/client"
-import { sendWhatsAppMessage } from "@/src/lib/whatsapp"
 import { generateReceiptPDF } from "@/src/lib/receipt"
 import { generateInvoicePDF } from "@/src/lib/invoice"
 import { getPeriodLabel } from "@/src/lib/period"
@@ -13,6 +12,7 @@ import { sendReceiptEmail, sendInvoiceEmail, sendInstallmentReceiptEmail } from 
 import { parseCurrency } from "@/lib/utils"
 import { cookies } from "next/headers"
 import { verifyTenantSession } from "@/src/lib/tenant-auth"
+import { notifyTenant, notifyUser } from "@/src/lib/notifications"
 
 // Array helper untuk mengubah angka bulan menjadi nama bulan
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
@@ -57,7 +57,7 @@ export async function addPayment(formData: FormData) {
   // Ambil detail penghuni untuk cetak kuitansi & pengiriman WA
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
-    include: { room: true }
+    include: { room: { include: { kost: true } } }
   })
 
   // Cek apakah sudah ada tagihan belum lunas (draft dari reminder) untuk penghuni dan periode ini
@@ -105,19 +105,22 @@ export async function addPayment(formData: FormData) {
     })
   }
 
-  // Jika status lunas, buat kuitansi PDF dan kirim WhatsApp otomatis
+  // Jika status lunas, buat kuitansi PDF dan kirim melalui email
   if (status === "LUNAS" && tenant) {
     try {
+      const kostName = tenant.room?.kost?.name || "KOST BU WATI"
+      const roomNum = tenant.room?.number || "-"
       const pdfBuffer = generateReceiptPDF({
         paymentId: payment.id,
         tenantName: tenant.name,
-        roomNumber: tenant.room.number,
+        roomNumber: roomNum,
         monthName: MONTHS[month - 1],
         year,
         periodLabel: payment.periodLabel || periodLabel,
         amount,
         paymentDate: payment.paymentDate,
-        method
+        method,
+        kostName
       })
 
       const supabase = await createClient()
@@ -141,23 +144,17 @@ export async function addPayment(formData: FormData) {
         await sendReceiptEmail({
           to: tenant.email,
           tenantName: tenant.name,
-          roomNumber: tenant.room.number,
+          roomNumber: roomNum,
           period: payment.periodLabel || periodLabel,
           amount,
           paymentDate: payment.paymentDate,
           method,
           receiptPdfBuffer: pdfBuffer,
-          receiptUrl
+          receiptUrl,
+          kostName
         })
       }
 
-      // 2. Kirim pesan WhatsApp (sebagai backup)
-      if (tenant.phone) {
-        const formattedAmount = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)
-        const message = `Halo ${tenant.name},\n\nPembayaran sewa kost Anda untuk periode *${periodLabel}* sebesar *${formattedAmount}* telah BERHASIL divalidasi dan dinyatakan *LUNAS*.\n\nBerikut terlampir bukti kuitansi digital pembayaran resmi Anda. Terima kasih.`
-        
-        await sendWhatsAppMessage(tenant.phone, message, receiptUrl)
-      }
     } catch (err) {
       console.error("Gagal mengirim kuitansi otomatis:", err)
     }
@@ -197,6 +194,15 @@ export async function submitManualPayment(formData: FormData) {
       id: paymentId,
       tenantId,
       status: { not: "LUNAS" }
+    },
+    include: {
+      tenant: {
+        include: {
+          room: {
+            include: { kost: { select: { name: true, ownerId: true } } }
+          }
+        }
+      }
     }
   })
 
@@ -230,6 +236,14 @@ export async function submitManualPayment(formData: FormData) {
     }
   })
 
+  if (payment.tenant.room?.kost?.ownerId) {
+    await notifyUser({
+      userId: payment.tenant.room.kost.ownerId,
+      title: "Bukti Transfer Manual Baru",
+      message: `Penghuni ${payment.tenant.name} (Kamar ${payment.tenant.room?.number || "-"}) telah mengunggah bukti transfer manual untuk periode ${payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`}. Silakan periksa di menu Pembayaran.`,
+    })
+  }
+
   revalidatePath("/tenant/dashboard")
   revalidatePath("/dashboard/pembayaran")
   return { success: true }
@@ -243,7 +257,7 @@ export async function removePayment(id: string) {
 export async function markAsPaid(id: string) {
   const payment = await prisma.payment.findUnique({
     where: { id },
-    include: { tenant: { include: { room: true } } }
+    include: { tenant: { include: { room: { include: { kost: true } } } } }
   })
 
   if (!payment) throw new Error("Payment not found")
@@ -252,24 +266,34 @@ export async function markAsPaid(id: string) {
     where: { id },
     data: {
       status: "LUNAS",
+      paidAmount: payment.amount,
       paymentDate: new Date(),
-      method: "Manual"
+      method: payment.method || "Manual"
     }
   })
 
-  // Generate kuitansi PDF dan kirim WhatsApp
+  await notifyTenant({
+    tenantId: payment.tenantId,
+    title: "Pembayaran Manual Diverifikasi Lunas",
+    message: `Pembayaran sewa Kamar ${payment.tenant.room?.number || "-"} (${payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`}) telah diverifikasi lunas oleh pengelola kost.`,
+  })
+
+  // Generate kuitansi PDF dan kirim melalui email
   try {
+    const kostName = payment.tenant.room?.kost?.name || "KOST BU WATI"
+    const roomNum = payment.tenant.room?.number || "-"
     const periodText = payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`
     const pdfBuffer = generateReceiptPDF({
       paymentId: payment.id,
       tenantName: payment.tenant.name,
-      roomNumber: payment.tenant.room.number,
+      roomNumber: roomNum,
       monthName: MONTHS[payment.month - 1],
       year: payment.year,
       periodLabel: periodText,
       amount: payment.amount,
       paymentDate: updatedPayment.paymentDate,
-      method: updatedPayment.method
+      method: updatedPayment.method,
+      kostName
     })
 
     const supabase = await createClient()
@@ -298,23 +322,17 @@ export async function markAsPaid(id: string) {
       await sendReceiptEmail({
         to: payment.tenant.email,
         tenantName: payment.tenant.name,
-        roomNumber: payment.tenant.room.number,
+        roomNumber: roomNum,
         period: periodText,
         amount: payment.amount,
         paymentDate: updatedPayment.paymentDate,
         method: updatedPayment.method,
         receiptPdfBuffer: pdfBuffer,
-        receiptUrl
+        receiptUrl,
+        kostName
       })
     }
 
-    // 2. Kirim pesan WhatsApp (sebagai backup)
-    if (payment.tenant.phone) {
-      const formattedAmount = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payment.amount)
-      const message = `Halo ${payment.tenant.name},\n\nPembayaran sewa kost Anda untuk periode *${periodText}* sebesar *${formattedAmount}* telah BERHASIL divalidasi dan dinyatakan *LUNAS*.\n\nBerikut terlampir bukti kuitansi digital pembayaran resmi Anda. Terima kasih.`
-      
-      await sendWhatsAppMessage(payment.tenant.phone, message, receiptUrl)
-    }
   } catch (err) {
     console.error("Gagal mengirim kuitansi otomatis:", err)
   }
@@ -325,12 +343,14 @@ export async function markAsPaid(id: string) {
 export async function resendInvoice(id: string) {
   const payment = await prisma.payment.findUnique({
     where: { id },
-    include: { tenant: { include: { room: true } } }
+    include: { tenant: { include: { room: { include: { kost: true } } } } }
   })
 
   if (!payment) throw new Error("Tagihan tidak ditemukan")
 
   try {
+    const kostName = payment.tenant.room?.kost?.name || "KOST BU WATI"
+    const roomNum = payment.tenant.room?.number || "-"
     const targetDate = new Date()
     targetDate.setDate(targetDate.getDate() + 3)
     const formattedAmount = new Intl.NumberFormat("id-ID", {
@@ -349,12 +369,13 @@ export async function resendInvoice(id: string) {
       pdfBuffer = generateInvoicePDF({
         invoiceNumber,
         tenantName: payment.tenant.name,
-        roomNumber: payment.tenant.room.number,
+        roomNumber: roomNum,
         monthName: MONTHS[payment.month - 1],
         year: payment.year,
         periodLabel: periodText,
         amount: payment.amount,
-        dueDate: targetDate
+        dueDate: targetDate,
+        kostName
       })
 
       if (!invoiceUrl) {
@@ -377,27 +398,20 @@ export async function resendInvoice(id: string) {
       console.error("Gagal generate invoice PDF:", errPdf)
     }
 
-    const message = `Halo *${payment.tenant.name}*,\n\nBerikut adalah pengingat *Tagihan Pembayaran Kost Resmi* Anda untuk periode *${periodText}*.\n\nNo. Invoice: *${invoiceNumber}*\nTotal Tagihan: *${formattedAmount}*\n\nSilakan lakukan pembayaran transfer atau bayar online melalui portal penghuni.\n\nTerima kasih.`
-    
-    // 1. Kirim Email Tagihan via Resend
+    // Kirim Email Tagihan via Resend
     if (payment.tenant.email) {
       await sendInvoiceEmail({
         to: payment.tenant.email,
         tenantName: payment.tenant.name,
-        roomNumber: payment.tenant.room.number,
+        roomNumber: roomNum,
         period: periodText,
         amount: payment.amount,
         dueDate: targetDate,
         invoiceNumber,
         invoicePdfBuffer: pdfBuffer,
-        invoiceUrl: invoiceUrl || undefined
+        invoiceUrl: invoiceUrl || undefined,
+        kostName
       })
-    }
-
-    // 2. Kirim pesan WhatsApp (sebagai backup)
-    let res = { success: false }
-    if (payment.tenant.phone) {
-      res = await sendWhatsAppMessage(payment.tenant.phone, message, invoiceUrl || undefined)
     }
 
     await prisma.payment.update({
@@ -424,7 +438,7 @@ export async function addInstallment(formData: FormData) {
 
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    include: { tenant: { include: { room: true } } }
+    include: { tenant: { include: { room: { include: { kost: true } } } } }
   })
 
   if (!payment) throw new Error("Payment not found")
@@ -479,11 +493,13 @@ export async function addInstallment(formData: FormData) {
 
   // Buat PDF Kuitansi Cicilan
   try {
+    const kostName = payment.tenant.room?.kost?.name || "KOST BU WATI"
+    const roomNum = payment.tenant.room?.number || "-"
     const periodText = payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`
     const pdfBuffer = generateReceiptPDF({
       paymentId: payment.id,
       tenantName: payment.tenant.name,
-      roomNumber: payment.tenant.room.number,
+      roomNumber: roomNum,
       monthName: MONTHS[payment.month - 1],
       year: payment.year,
       periodLabel: periodText,
@@ -491,7 +507,8 @@ export async function addInstallment(formData: FormData) {
       paymentDate: new Date(),
       method: method,
       installmentAmount: amount,
-      remainingBalance: remainingBalance
+      remainingBalance: remainingBalance,
+      kostName
     })
 
     const supabase = await createClient()
@@ -520,27 +537,17 @@ export async function addInstallment(formData: FormData) {
       await sendInstallmentReceiptEmail({
         to: payment.tenant.email,
         tenantName: payment.tenant.name,
-        roomNumber: payment.tenant.room.number,
+        roomNumber: roomNum,
         period: periodText,
         amount,
         remainingBalance,
         isLunas,
         receiptPdfBuffer: pdfBuffer,
-        receiptUrl
+        receiptUrl,
+        kostName
       })
     }
 
-    // 2. Kirim pesan WhatsApp (sebagai backup)
-    if (payment.tenant.phone) {
-      const formattedInstallment = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)
-      const formattedRemaining = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(remainingBalance)
-      
-      const message = isLunas 
-        ? `Halo *${payment.tenant.name}*,\n\nSetoran cicilan terakhir Anda sebesar *${formattedInstallment}* untuk periode *${periodText}* telah diterima.\n\nTagihan Anda kini telah dinyatakan *LUNAS*. Terlampir bukti kuitansi resminya. Terima kasih.`
-        : `Halo *${payment.tenant.name}*,\n\nSetoran cicilan Anda sebesar *${formattedInstallment}* untuk periode *${periodText}* telah diterima.\n\nSisa tagihan yang harus dibayar adalah *${formattedRemaining}*. Terlampir bukti kuitansi cicilannya. Terima kasih.`
-      
-      await sendWhatsAppMessage(payment.tenant.phone, message, receiptUrl)
-    }
   } catch (err) {
     console.error("Gagal mengirim kuitansi cicilan otomatis:", err)
   }

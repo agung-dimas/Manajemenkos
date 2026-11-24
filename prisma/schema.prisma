@@ -9,6 +9,13 @@ datasource db {
 enum Role {
   ADMIN
   PETUGAS
+  SUPER_ADMIN
+}
+
+enum KostType {
+  PUTRI
+  PUTRA
+  CAMPUR
 }
 
 enum RoomStatus {
@@ -31,6 +38,13 @@ enum PaymentStatus {
   TERLAMBAT
 }
 
+enum WithdrawalStatus {
+  PENDING
+  DIPROSES
+  SELESAI
+  DITOLAK
+}
+
 model User {
   id            String         @id @default(uuid()) // Tersinkronisasi dengan Supabase Auth UUID
   email         String         @unique
@@ -40,11 +54,99 @@ model User {
   updatedAt     DateTime       @updatedAt
   ActivityLog   ActivityLog[]
   Notification  Notification[]
+  kosts         Kost[]         @relation("KostOwner")
+}
+
+model PlatformSetting {
+  id           String   @id @default("platform")
+  platformName String   @default("NgekostHub")
+  logoUrl      String?
+  accentColor  String   @default("#059669")
+  supportEmail String?
+  updatedAt    DateTime @updatedAt
+}
+
+model Kost {
+  id            String         @id @default(uuid())
+  name          String
+  slug          String         @unique
+  type          KostType       @default(CAMPUR)
+  city          String         @default("Palembang")
+  address       String         @db.Text
+  phone         String
+  description   String?        @db.Text
+  rules         String?        @db.Text
+  surveyHours   String?
+  nearbyAccess  String?        @db.Text
+  photos        String[]
+  bankName      String?
+  accountNumber String?
+  accountHolder String?
+  isActive      Boolean        @default(true)
+
+  ownerId       String
+  owner         User           @relation("KostOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  rooms         Room[]
+  expenses      Expense[]
+  withdrawals   Withdrawal[]
+  subscription  KostSubscription?
+  listings      KostListing[]
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([ownerId])
+}
+
+model SubscriptionPlan {
+  id              String             @id @default(uuid())
+  name            String             @unique
+  description     String?            @db.Text
+  priceMonthly    Float              @default(0)
+  price3Months    Float              @default(0)
+  price6Months    Float              @default(0)
+  priceYearly     Float              @default(0)
+  maxLocations    Int                @default(1)
+  maxRooms        Int                @default(5)
+  maxStaff        Int                @default(1)
+  storageLimitMb  Int                @default(100)
+  enabledFeatures String[]           @default([])
+  isActive        Boolean            @default(true)
+  subscriptions   KostSubscription[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+model KostSubscription {
+  id             String             @id @default(uuid())
+  kostId         String             @unique
+  kost           Kost               @relation(fields: [kostId], references: [id], onDelete: Cascade)
+  planId         String
+  plan           SubscriptionPlan  @relation(fields: [planId], references: [id])
+  status         SubscriptionStatus @default(TRIAL)
+  startedAt      DateTime           @default(now())
+  trialEndsAt    DateTime?
+  currentPeriodEnd DateTime?
+  canceledAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([status, currentPeriodEnd])
 }
 
 model Room {
   id          String         @id @default(uuid())
-  number      String         @unique
+  kostId      String?
+  kost        Kost?          @relation(fields: [kostId], references: [id], onDelete: Cascade)
+  number      String
   floor       Int
   price       Float
   status      RoomStatus     @default(KOSONG)
@@ -53,8 +155,70 @@ model Room {
   photos      String[]       // Array URL foto dari Supabase Storage
   facilities  Facility[]     // Relasi Many-to-Many implisit
   tenants     Tenant[]
+  listings    KostListing[]
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
+
+  @@index([kostId, number])
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING
+  ACTIVE
+  REJECTED
+  INACTIVE
+}
+
+// Iklan Promosi Kamar Kost (Mamikos-style) yang tampil di halaman depan marketplace
+model KostListing {
+  id                 String        @id @default(uuid())
+  kostId             String
+  kost               Kost          @relation(fields: [kostId], references: [id], onDelete: Cascade)
+  roomId             String?
+  room               Room?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  title              String
+  description        String        @db.Text
+  roomType           String?
+  roomSize           String?
+  availableRooms     Int           @default(1)
+
+  pricePerMonth      Float
+  pricePer3Month     Float?
+  pricePer6Month     Float?
+  pricePerYear       Float?
+  deposit            Float?
+  minRentMonths      Int           @default(1)
+  availableFrom      DateTime?
+  electricityIncluded Boolean      @default(false)
+
+  photos             String[]
+  roomFacilities     String[]
+  bathroomFacilities String[]
+  sharedFacilities   String[]
+  parkingFacilities  String[]
+  rules              String[]
+  nearbyPlaces       String[]
+
+  district           String?
+  addressNotes       String?       @db.Text
+  mapQuery           String?       @db.Text
+  latitude           Float?
+  longitude          Float?
+
+  status             ListingStatus @default(PENDING)
+  rejectionReason    String?       @db.Text
+  viewCount          Int           @default(0)
+  inquiryCount       Int           @default(0)
+  submittedAt        DateTime?
+  approvedAt         DateTime?
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([kostId])
 }
 
 model Facility {
@@ -67,13 +231,13 @@ model Facility {
 
 model Tenant {
   id         String       @id @default(uuid())
-  roomId     String
-  room       Room         @relation(fields: [roomId], references: [id])
+  roomId     String?
+  room       Room?        @relation(fields: [roomId], references: [id])
   name       String
   email      String?
   password   String?      // Password hash untuk login portal
   phone      String
-  nik        String       @unique
+  nik        String
   gender     String
   address    String       @db.Text
   joinDate   DateTime
@@ -109,6 +273,22 @@ model Payment {
   invoiceUrl    String?
   invoiceSentAt DateTime?
   lateFee       Float         @default(0)
+
+  // Booking Promosi, Komisi Platform & Refund Fields
+  isPromotionBooking  Boolean   @default(false)
+  bookingType         String?   // "DP" (Uang Muka 30%) atau "FULL" (Bayar Lunas 100%)
+  kostId              String?   // Snapshot ID Kost saat reservasi (agar riwayat tetap ada meski penyewa batal & lepas kamar)
+  roomNumber          String?   // Snapshot Nomor Kamar saat reservasi
+  guaranteeAmount     Float     @default(0) // Uang jaminan reservasi (Rp 100.000 di luar DP & Full)
+  platformFee         Float     @default(0) // Komisi promosi platform (misal 5%)
+  ownerNetAmount      Float     @default(0) // Pendapatan bersih pemilik kost (95%)
+  refundStatus        String?   // null | "REQUESTED" | "APPROVED" | "REJECTED"
+  refundReason        String?   @db.Text
+  refundAmount        Float     @default(0)
+  refundBankName      String?   // Bank / E-Wallet tujuan refund penyewa
+  refundAccountNumber String?   // Nomor rekening / akun e-wallet penyewa
+  refundAccountHolder String?   // Atas nama rekening penerima refund
+  refundProcessedAt   DateTime? // Waktu refund diproses oleh Super Admin
 
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -149,6 +329,8 @@ model Notification {
 
 model Expense {
   id          String   @id @default(uuid())
+  kostId      String?
+  kost        Kost?    @relation(fields: [kostId], references: [id], onDelete: Cascade)
   title       String
   amount      Float
   category    String
@@ -156,6 +338,26 @@ model Expense {
   description String?  @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Withdrawal {
+  id            String           @id @default(uuid())
+  kostId        String
+  kost          Kost             @relation(fields: [kostId], references: [id], onDelete: Cascade)
+  amount        Float
+  feePercent    Float            @default(0) // Persentase fee tarik saldo saat pengajuan
+  feeAmount     Float            @default(0) // Potongan fee platform (Rp)
+  netAmount     Float            @default(0) // Dana bersih ditransfer ke pemilik kost (amount - feeAmount)
+  bankName      String
+  accountNumber String
+  accountHolder String
+  status        WithdrawalStatus @default(PENDING)
+  notes         String?          @db.Text
+  proofUrl      String?
+  requestedAt   DateTime         @default(now())
+  processedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 }
 
 model SystemSetting {

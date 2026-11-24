@@ -1,4 +1,6 @@
 import { getLaporanPembayaran } from "@/src/repositories/laporan.repo"
+import { getCurrentUserWithKost } from "@/src/lib/kost-context"
+import { getKostSubscriptionSummary, SUBSCRIPTION_FEATURES } from "@/src/lib/subscription"
 import { ExportButtons } from "@/src/components/laporan/export-buttons"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -7,7 +9,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export default async function LaporanPage() {
   // Ambil data di server
-  const data = await getLaporanPembayaran()
+  const [data, userWithKost, subSummary] = await Promise.all([
+    getLaporanPembayaran(),
+    getCurrentUserWithKost(),
+    getKostSubscriptionSummary(),
+  ])
+  const kostName = userWithKost?.kost?.name || "KOST BU WATI"
+  const planName = subSummary?.subscription.plan.name || "Gratis"
+  const enabledFeatures = subSummary?.subscription.plan.enabledFeatures || []
+  const isExportLocked =
+    Boolean(subSummary?.isExpiredOrSuspended) ||
+    !enabledFeatures.includes(SUBSCRIPTION_FEATURES.ADVANCED_REPORTS)
 
   return (
     <div className="space-y-6">
@@ -17,8 +29,13 @@ export default async function LaporanPage() {
           <p className="text-muted-foreground">Unduh rekapitulasi data ke format PDF atau Excel.</p>
         </div>
         
-        {/* Tombol Export yang telah kita buat */}
-        <ExportButtons data={data} />
+        {/* Tombol Export yang dilengkapi proteksi Kunci Langganan */}
+        <ExportButtons
+          data={data}
+          kostName={kostName}
+          isLocked={isExportLocked}
+          currentPlanName={planName}
+        />
       </div>
 
       {/* Desktop Table View */}

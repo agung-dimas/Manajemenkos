@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { getAllRooms } from "@/src/repositories/kamar.repo"
+import { getKostSubscriptionSummary } from "@/src/lib/subscription"
 import { Button } from "@/components/ui/button"
-import { Plus, Pencil, Eye, AlertCircle, CheckCircle2 } from "lucide-react"
+import { Plus, Pencil, Eye, AlertCircle, CheckCircle2, Lock } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { DeleteRoomButton } from "@/components/kamar/DeleteRoomButton"
+import { LockedFeatureButton } from "@/src/components/subscription/subscription-promo-modal"
 
 interface KamarPageProps {
   searchParams: Promise<{ error?: string; success?: string }>
@@ -20,7 +22,11 @@ interface KamarPageProps {
 
 export default async function KamarPage({ searchParams }: KamarPageProps) {
   const { error, success } = await searchParams
-  const rooms = await getAllRooms()
+  const [rooms, subSummary] = await Promise.all([
+    getAllRooms(),
+    getKostSubscriptionSummary(),
+  ])
+  const isQuotaReached = subSummary ? subSummary.isAtRoomQuota : false
 
   return (
     <div className="space-y-6">
@@ -40,14 +46,35 @@ export default async function KamarPage({ searchParams }: KamarPageProps) {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Manajemen Kamar</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-3xl font-bold tracking-tight">Manajemen Kamar</h1>
+            {subSummary && (
+              <Badge variant="outline" className="text-xs font-semibold">
+                Kuota: {rooms.length} / {subSummary.effectiveMaxRooms} Kamar (Paket{" "}
+                {subSummary.subscription.plan.name})
+              </Badge>
+            )}
+          </div>
           <p className="text-muted-foreground">Kelola daftar kamar kost Anda di sini.</p>
         </div>
-        <Link href="/dashboard/kamar/tambah" className="w-full sm:w-auto">
-          <Button className="w-full">
-            <Plus className="mr-2 h-4 w-4" /> Tambah Kamar
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          {isQuotaReached ? (
+            <LockedFeatureButton
+              featureKey="room_quota"
+              currentPlanName={subSummary?.subscription.plan.name || "Gratis"}
+              label="Tambah Kamar (Kuota Penuh)"
+              variant="default"
+              size="default"
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+            />
+          ) : (
+            <Link href="/dashboard/kamar/tambah" className="w-full sm:w-auto">
+              <Button className="w-full">
+                <Plus className="mr-2 h-4 w-4" /> Tambah Kamar
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Desktop Table View */}
@@ -109,9 +136,21 @@ export default async function KamarPage({ searchParams }: KamarPageProps) {
                     {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(room.price)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={room.status === "KOSONG" ? "outline" : room.status === "TERISI" ? "default" : "destructive"}>
-                      {room.status}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={room.status === "KOSONG" ? "outline" : room.status === "TERISI" ? "default" : "destructive"}>
+                        {room.status}
+                      </Badge>
+                      {room.isLockedByQuota && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[10px] gap-1"
+                          title="Kamar ini melebihi kuota paket aktif Anda dan dikunci sementara untuk check-in penghuni baru"
+                        >
+                          <Lock className="h-3 w-3" />
+                          Over-Quota
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-1.5">
                     <Link href={`/dashboard/kamar/${room.id}`}>

@@ -3,7 +3,6 @@ import prisma from "@/lib/prisma"
 import { createClient } from "@/src/lib/supabase/server"
 import { generateReceiptPDF } from "@/src/lib/receipt"
 import { sendReceiptEmail } from "@/src/lib/email"
-import { sendWhatsAppMessage } from "@/src/lib/whatsapp"
 import { MONTHS } from "@/src/lib/period"
 
 export async function POST(req: NextRequest) {
@@ -47,7 +46,7 @@ export async function POST(req: NextRequest) {
       },
       include: {
         tenant: {
-          include: { room: true }
+          include: { room: { include: { kost: true } } }
         }
       }
     })
@@ -76,18 +75,20 @@ export async function POST(req: NextRequest) {
     })
 
     // 2. Buat Kuitansi PDF resmi
+    const kostName = payment.tenant.room?.kost?.name || "KOST BU WATI"
     const periodText = payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`
     try {
       const pdfBuffer = generateReceiptPDF({
         paymentId: payment.id,
         tenantName: payment.tenant.name,
-        roomNumber: payment.tenant.room.number,
+        roomNumber: payment.tenant.room?.number || "-",
         monthName: MONTHS[payment.month - 1],
         year: payment.year,
         periodLabel: periodText,
         amount: payment.amount,
         paymentDate,
-        method: "Pakasir (Online)"
+        method: "Pakasir (Online)",
+        kostName
       })
 
       const supabase = await createClient()
@@ -116,27 +117,17 @@ export async function POST(req: NextRequest) {
         await sendReceiptEmail({
           to: payment.tenant.email,
           tenantName: payment.tenant.name,
-          roomNumber: payment.tenant.room.number,
+          roomNumber: payment.tenant.room?.number || "-",
           period: periodText,
           amount: payment.amount,
           paymentDate,
           method: "Pakasir (Online)",
           receiptPdfBuffer: pdfBuffer,
-          receiptUrl
+          receiptUrl,
+          kostName
         })
       }
 
-      // 4. Kirim Konfirmasi WhatsApp sebagai backup
-      if (payment.tenant.phone) {
-        const formattedAmount = new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0
-        }).format(payment.amount)
-
-        const message = `Halo ${payment.tenant.name},\n\nPembayaran online sewa kost Anda untuk periode *${periodText}* sebesar *${formattedAmount}* telah BERHASIL diverifikasi melalui Pakasir dan berstatus *LUNAS*.\n\nBerikut kuitansi digital resmi pembayaran Anda. Terima kasih.`
-        await sendWhatsAppMessage(payment.tenant.phone, message, receiptUrl)
-      }
     } catch (err) {
       console.error("[PAKASIR WEBHOOK] Error saat generate / kirim kuitansi:", err)
     }

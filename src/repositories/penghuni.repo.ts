@@ -1,8 +1,16 @@
 import prisma from "@/lib/prisma"
+import { getActiveKostId } from "@/src/lib/kost-context"
+import { getKostSubscriptionSummary } from "@/src/lib/subscription"
 
 export async function getAllTenants(statusFilter?: "AKTIF" | "TIDAK_AKTIF") {
+  const kostId = await getActiveKostId()
+  if (!kostId) return []
+
   return await prisma.tenant.findMany({
-    where: statusFilter ? { status: statusFilter } : undefined,
+    where: {
+      room: { kostId },
+      ...(statusFilter ? { status: statusFilter } : {}),
+    },
     include: {
       room: true,
       payments: {
@@ -15,11 +23,13 @@ export async function getAllTenants(statusFilter?: "AKTIF" | "TIDAK_AKTIF") {
 }
 
 export async function getAvailableRooms() {
-  // 1. Auto-sinkronisasi: jika ada kamar yang berstatus TERISI tapi tidak memiliki penghuni berstatus AKTIF,
-  // ubah kembali statusnya menjadi KOSONG
+  const kostId = await getActiveKostId()
+  if (!kostId) return []
+
   try {
     const staleRooms = await prisma.room.findMany({
       where: {
+        kostId,
         status: "TERISI",
         tenants: {
           none: {
@@ -40,14 +50,26 @@ export async function getAvailableRooms() {
         }
       })
     }
-
   } catch (err) {
     console.error("Gagal sinkronisasi status kamar:", err)
   }
 
-  // 2. Ambil semua kamar yang statusnya KOSONG atau tidak memiliki penghuni aktif (kecuali MAINTENANCE)
+  const [allKostRoomIds, subSummary] = await Promise.all([
+    prisma.room.findMany({
+      where: { kostId },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    getKostSubscriptionSummary(kostId),
+  ])
+
+  const effectiveLimit = subSummary?.effectiveMaxRooms ?? 5
+  const allowedRoomIds = allKostRoomIds.slice(0, effectiveLimit).map((r) => r.id)
+
   return await prisma.room.findMany({
     where: {
+      kostId,
+      id: { in: allowedRoomIds },
       AND: [
         { status: { not: "MAINTENANCE" } },
         {
@@ -70,8 +92,12 @@ export async function getAvailableRooms() {
 }
 
 export async function getTenantById(id: string) {
-  return await prisma.tenant.findUnique({
-    where: { id },
+  const kostId = await getActiveKostId()
+  return await prisma.tenant.findFirst({
+    where: {
+      id,
+      ...(kostId ? { room: { kostId } } : {}),
+    },
     include: {
       room: true,
       payments: {
@@ -82,8 +108,12 @@ export async function getTenantById(id: string) {
 }
 
 export async function getRoomsForTenantEdit(currentRoomId: string) {
+  const kostId = await getActiveKostId()
+  if (!kostId) return []
+
   return await prisma.room.findMany({
     where: {
+      kostId,
       status: { not: "MAINTENANCE" },
       OR: [
         { id: currentRoomId },

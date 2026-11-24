@@ -25,12 +25,8 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const force = searchParams.get("force") === "true"
-    // Parameter checkHour: jika true atau tidak diset, sistem akan mengecek apakah jam saat ini cocok dengan reminderHour.
-    // Jika force=true atau ignoreHour=true, jam diabaikan dan langsung dieksekusi.
-    const ignoreHour = searchParams.get("ignoreHour") === "true" || force
-    const checkHour = !ignoreHour
 
-    const result = await processPaymentReminders({ force, checkHour })
+    const result = await processPaymentReminders({ force })
     return NextResponse.json(result)
   } catch (err: unknown) {
     console.error("Gagal menjalankan cron reminder:", err)
@@ -42,24 +38,24 @@ export async function GET(request: Request) {
   }
 }
 
-// Dipanggil secara manual oleh tombol test dari dashboard admin
+// Dipanggil secara manual oleh trigger eksternal / admin
 export async function POST(request: Request) {
+  if (!isAuthorizedCronRequest(request)) {
+    return NextResponse.json({ success: false, error: "Unauthorized cron request" }, { status: 401 })
+  }
+
   try {
     let force = true
-    let checkHour = false
     try {
       const body = await request.json()
       if (body && typeof body.force === "boolean") {
         force = body.force
       }
-      if (body && typeof body.checkHour === "boolean") {
-        checkHour = body.checkHour
-      }
     } catch {
       // Body kosong, default force = true
     }
 
-    const result = await processPaymentReminders({ force, checkHour })
+    const result = await processPaymentReminders({ force })
     return NextResponse.json(result)
   } catch (err: unknown) {
     console.error("Gagal menjalankan trigger manual reminder:", err)

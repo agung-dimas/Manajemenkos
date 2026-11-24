@@ -66,9 +66,13 @@ export default async function PembayaranPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={payment.status === "LUNAS" ? "default" : payment.status === "BELUM_BAYAR" || payment.status === "TERKIRIM" ? "secondary" : payment.status === "SEBAGIAN" ? "outline" : "destructive"}>
-                      {payment.status.replace("_", " ")}
-                    </Badge>
+                    {payment.refundStatus === "REQUESTED" || payment.refundStatus === "APPROVED" ? (
+                      <Badge variant="secondary">DIBATALKAN</Badge>
+                    ) : (
+                      <Badge variant={payment.status === "LUNAS" ? "default" : payment.status === "BELUM_BAYAR" || payment.status === "TERKIRIM" ? "secondary" : payment.status === "SEBAGIAN" ? "outline" : "destructive"}>
+                        {payment.status.replace("_", " ")}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-1">
@@ -92,7 +96,7 @@ export default async function PembayaranPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2 flex-wrap">
-                      {payment.status !== "LUNAS" && (
+                      {payment.status !== "LUNAS" && payment.refundStatus !== "REQUESTED" && payment.refundStatus !== "APPROVED" && (
                         <>
                           <form action={addInstallment} className="flex gap-1 items-center bg-muted/30 p-1 rounded-md border border-border/50">
                             <input type="hidden" name="paymentId" value={payment.id} />
@@ -109,9 +113,9 @@ export default async function PembayaranPage() {
                           </form>
                         </>
                       )}
-                      {payment.status !== "LUNAS" && (
+                      {payment.status !== "LUNAS" && payment.refundStatus !== "REQUESTED" && payment.refundStatus !== "APPROVED" && (
                         <form action={resendInvoice.bind(null, payment.id)}>
-                          <SubmitButton variant="outline" size="sm" pendingText="Mengirim..." className="h-8 gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-400 dark:hover:bg-blue-950/30" title="Kirim Pengingat Tagihan (Email & WhatsApp)">
+                          <SubmitButton variant="outline" size="sm" pendingText="Mengirim..." className="h-8 gap-1.5 border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-400 dark:hover:bg-blue-950/30" title="Kirim Pengingat Tagihan via Email">
                             <Send className="h-3.5 w-3.5" />
                             <span className="hidden xl:inline text-xs">Ingatkan</span>
                           </SubmitButton>
@@ -138,103 +142,113 @@ export default async function PembayaranPage() {
             Belum ada data pembayaran.
           </Card>
         ) : (
-          payments.map((payment: any) => (
-            <Card key={payment.id} className="p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="font-bold text-base block">{payment.tenant.name}</span>
-                  <span className="text-sm text-muted-foreground">Kamar {payment.tenant.room.number}</span>
+          payments.map((payment: any) => {
+            const isCancelled =
+              payment.refundStatus === "REQUESTED" ||
+              payment.refundStatus === "APPROVED"
+
+            return (
+              <Card key={payment.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-base block">{payment.tenant.name}</span>
+                    <span className="text-sm text-muted-foreground">Kamar {payment.tenant.room.number}</span>
+                  </div>
+                  {isCancelled ? (
+                    <Badge variant="secondary">DIBATALKAN</Badge>
+                  ) : (
+                    <Badge variant={payment.status === "LUNAS" ? "default" : payment.status === "BELUM_BAYAR" || payment.status === "TERKIRIM" ? "secondary" : payment.status === "SEBAGIAN" ? "outline" : "destructive"}>
+                      {payment.status.replace("_", " ")}
+                    </Badge>
+                  )}
                 </div>
-                <Badge variant={payment.status === "LUNAS" ? "default" : payment.status === "BELUM_BAYAR" || payment.status === "TERKIRIM" ? "secondary" : payment.status === "SEBAGIAN" ? "outline" : "destructive"}>
-                  {payment.status.replace("_", " ")}
-                </Badge>
-              </div>
-              <div className="space-y-1.5 text-sm text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Periode:</span>
-                  <span className="font-medium text-foreground">{payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Nominal:</span>
-                  <span className="font-semibold text-foreground">
-                    {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payment.amount)}
-                  </span>
-                </div>
-                {payment.paidAmount > 0 && payment.status !== "LUNAS" && (
-                  <div className="flex justify-between text-orange-600 font-medium">
-                    <span>Telah Dibayar:</span>
-                    <span>
-                      {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payment.paidAmount)}
+                <div className="space-y-1.5 text-sm text-muted-foreground">
+                  <div className="flex justify-between">
+                    <span>Periode:</span>
+                    <span className="font-medium text-foreground">{payment.periodLabel || `${MONTHS[payment.month - 1]} ${payment.year}`}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Nominal:</span>
+                    <span className="font-semibold text-foreground">
+                      {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payment.amount)}
                     </span>
                   </div>
-                )}
-                {payment.invoiceNumber && (
-                  <div className="flex justify-between">
-                    <span>Invoice:</span>
-                    <span className="text-foreground">{payment.invoiceNumber}</span>
-                  </div>
-                )}
-                {(payment.invoiceUrl || payment.proofUrl || (payment.installments && payment.installments.length > 0)) && (
-                  <div className="flex justify-between items-start pt-1">
-                    <span>Dokumen:</span>
-                    <div className="flex flex-col items-end gap-1">
-                      {payment.invoiceUrl && (
-                        <a href={payment.invoiceUrl} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline flex items-center gap-1">
-                          Lihat Invoice <ExternalLink className="h-3 w-3 inline" />
-                        </a>
-                      )}
-                      {payment.proofUrl && (
-                        <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-green-600 hover:underline flex items-center gap-1">
-                          {payment.status === "LUNAS" ? "Lihat Kuitansi Lunas" : "Lihat Bukti Pembayaran"} <ExternalLink className="h-3 w-3 inline" />
-                        </a>
-                      )}
-                      {payment.installments && payment.installments.map((inst: any, idx: number) => inst.receiptUrl && (
-                        <a key={inst.id} href={inst.receiptUrl} target="_blank" rel="noreferrer" className="text-orange-500 hover:underline flex items-center gap-1 text-xs">
-                          Kuitansi Cicilan {idx+1} <ExternalLink className="h-3 w-3 inline" />
-                        </a>
-                      ))}
+                  {payment.paidAmount > 0 && payment.status !== "LUNAS" && !isCancelled && (
+                    <div className="flex justify-between text-orange-600 font-medium">
+                      <span>Telah Dibayar:</span>
+                      <span>
+                        {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(payment.paidAmount)}
+                      </span>
                     </div>
+                  )}
+                  {payment.invoiceNumber && (
+                    <div className="flex justify-between">
+                      <span>Invoice:</span>
+                      <span className="text-foreground">{payment.invoiceNumber}</span>
+                    </div>
+                  )}
+                  {(payment.invoiceUrl || payment.proofUrl || (payment.installments && payment.installments.length > 0)) && (
+                    <div className="flex justify-between items-start pt-1">
+                      <span>Dokumen:</span>
+                      <div className="flex flex-col items-end gap-1">
+                        {payment.invoiceUrl && (
+                          <a href={payment.invoiceUrl} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline flex items-center gap-1">
+                            Lihat Invoice <ExternalLink className="h-3 w-3 inline" />
+                          </a>
+                        )}
+                        {payment.proofUrl && (
+                          <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-green-600 hover:underline flex items-center gap-1">
+                            {payment.status === "LUNAS" ? "Lihat Kuitansi Lunas" : "Lihat Bukti Pembayaran"} <ExternalLink className="h-3 w-3 inline" />
+                          </a>
+                        )}
+                        {payment.installments && payment.installments.map((inst: any, idx: number) => inst.receiptUrl && (
+                          <a key={inst.id} href={inst.receiptUrl} target="_blank" rel="noreferrer" className="text-orange-500 hover:underline flex items-center gap-1 text-xs">
+                            Kuitansi Cicilan {idx+1} <ExternalLink className="h-3 w-3 inline" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Form Input Cicilan Mobile */}
+                {payment.status !== "LUNAS" && !isCancelled && (
+                  <div className="border-t border-border/50 pt-3">
+                    <form action={addInstallment} className="flex gap-2 items-center bg-muted/30 p-2 rounded-md border border-border/50">
+                      <input type="hidden" name="paymentId" value={payment.id} />
+                      <input type="hidden" name="method" value="Transfer" />
+                      <RupiahInput name="amount" placeholder="Nominal Cicil" containerClassName="flex-1" className="h-9 text-sm" required />
+                      <SubmitButton type="submit" size="sm" variant="secondary" pendingText="Menyimpan..." className="h-9 text-orange-600 hover:text-orange-700 hover:bg-orange-100">
+                        Cicil
+                      </SubmitButton>
+                    </form>
                   </div>
                 )}
-              </div>
-              
-              {/* Form Input Cicilan Mobile */}
-              {payment.status !== "LUNAS" && (
-                <div className="border-t border-border/50 pt-3">
-                  <form action={addInstallment} className="flex gap-2 items-center bg-muted/30 p-2 rounded-md border border-border/50">
-                    <input type="hidden" name="paymentId" value={payment.id} />
-                    <input type="hidden" name="method" value="Transfer" />
-                    <RupiahInput name="amount" placeholder="Nominal Cicil" containerClassName="flex-1" className="h-9 text-sm" required />
-                    <SubmitButton type="submit" size="sm" variant="secondary" pendingText="Menyimpan..." className="h-9 text-orange-600 hover:text-orange-700 hover:bg-orange-100">
-                      Cicil
+
+                <div className="flex flex-wrap justify-end gap-2 border-t border-border/50 pt-3 mt-3">
+                  {payment.status !== "LUNAS" && !isCancelled && (
+                    <form action={markAsPaid.bind(null, payment.id)}>
+                      <SubmitButton variant="outline" size="sm" pendingText="Memproses..." className="border-green-200 text-green-700 hover:bg-green-50 gap-1.5 h-8">
+                        <CheckCircle className="h-4 w-4" /> Lunas
+                      </SubmitButton>
+                    </form>
+                  )}
+                  {payment.status !== "LUNAS" && !isCancelled && (
+                    <form action={resendInvoice.bind(null, payment.id)}>
+                      <SubmitButton variant="outline" size="sm" pendingText="Mengirim..." className="border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-400 dark:hover:bg-blue-950/30 gap-1.5 h-8" title="Kirim Pengingat Tagihan via Email">
+                        <Send className="h-3.5 w-3.5" /> Ingatkan
+                      </SubmitButton>
+                    </form>
+                  )}
+                  <form action={removePayment.bind(null, payment.id)}>
+                    <SubmitButton variant="ghost" size="sm" pendingText="" className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 gap-1.5 h-8">
+                      <Trash2 className="h-4 w-4" />
                     </SubmitButton>
                   </form>
                 </div>
-              )}
-
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border/50 pt-3 mt-3">
-                {payment.status !== "LUNAS" && (
-                  <form action={markAsPaid.bind(null, payment.id)}>
-                    <SubmitButton variant="outline" size="sm" pendingText="Memproses..." className="border-green-200 text-green-700 hover:bg-green-50 gap-1.5 h-8">
-                      <CheckCircle className="h-4 w-4" /> Lunas
-                    </SubmitButton>
-                  </form>
-                )}
-                {payment.status !== "LUNAS" && (
-                  <form action={resendInvoice.bind(null, payment.id)}>
-                    <SubmitButton variant="outline" size="sm" pendingText="Mengirim..." className="border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-400 dark:hover:bg-blue-950/30 gap-1.5 h-8" title="Kirim Pengingat Tagihan (Email & WhatsApp)">
-                      <Send className="h-3.5 w-3.5" /> Ingatkan
-                    </SubmitButton>
-                  </form>
-                )}
-                <form action={removePayment.bind(null, payment.id)}>
-                  <SubmitButton variant="ghost" size="sm" pendingText="" className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 gap-1.5 h-8">
-                    <Trash2 className="h-4 w-4" />
-                  </SubmitButton>
-                </form>
-              </div>
-            </Card>
-          ))
+              </Card>
+            )
+          })
         )}
       </div>
     </div>

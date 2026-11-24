@@ -57,7 +57,7 @@ export async function createPaymentCheckout(
         }
 
         const joinDay = new Date(payment.tenant.joinDate).getDate() || 1
-        const newAmount = payment.tenant.room.price * requestedMonths
+        const newAmount = (payment.tenant.room?.price || payment.amount) * requestedMonths
         const newPeriodLabel = getPeriodLabel(payment.month, payment.year, requestedMonths, joinDay)
 
         // Order ID baru agar tidak bentrok dengan transaksi Pakasir lama yang nominalnya berbeda

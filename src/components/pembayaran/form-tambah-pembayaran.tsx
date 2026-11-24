@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { Calendar, CreditCard, Sparkles, Loader2 } from "lucide-react"
+import { Calendar, CreditCard, Loader2 } from "lucide-react"
 import { MonthStepper } from "@/components/ui/month-stepper"
 import { RupiahInput } from "@/components/ui/rupiah-input"
 
@@ -175,7 +175,7 @@ export function FormTambahPembayaran({
           <div className="space-y-0.5">
             <span className="text-muted-foreground font-medium">Preview Periode Pembayaran:</span>
             <div className="text-sm font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5" />
               {previewPeriod}
             </div>
           </div>
