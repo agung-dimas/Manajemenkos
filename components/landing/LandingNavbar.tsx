@@ -102,8 +102,13 @@ export function LandingNavbar({
         <div className="flex items-center justify-between gap-3">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-2.5 group min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs group-hover:bg-emerald-700 transition-colors shrink-0">
-              <Building2 className="h-5 w-5" />
+            <div className="h-10 w-10 rounded-xl bg-white dark:bg-white/95 p-1 flex items-center justify-center shadow-xs ring-1 ring-border/60 group-hover:scale-105 transition-transform shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-ngekosthub-mark.png"
+                alt="Logo NgekostHub Palembang"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">

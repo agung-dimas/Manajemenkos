@@ -64,9 +64,14 @@ function RegisterTenantContent() {
         </Link>
 
         <Card className="w-full shadow-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
-          <CardHeader className="space-y-2 text-center pb-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-md">
-              <UserPlus className="h-6 w-6" />
+          <CardHeader className="space-y-2.5 text-center pb-4">
+            <div className="mx-auto inline-flex items-center justify-center rounded-2xl bg-white dark:bg-white/95 px-4 py-2 shadow-xs ring-1 ring-zinc-200/70">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-ngekosthub.png"
+                alt="NgekostHub Palembang"
+                className="h-20 w-auto object-contain"
+              />
             </div>
             <CardTitle className="text-2xl font-extrabold tracking-tight">
               Buat Akun Pencari / Penyewa Kos

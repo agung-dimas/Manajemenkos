@@ -104,15 +104,25 @@ export function PlatformSettingsForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="logoUrl">URL Logo Platform (Opsional)</Label>
-              <Input
-                id="logoUrl"
-                name="logoUrl"
-                type="url"
-                defaultValue={settings?.logoUrl || ""}
-                placeholder="https://..."
-              />
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-white dark:bg-white/95 p-1 flex items-center justify-center ring-1 ring-border/60 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={settings?.logoUrl || "/logo-ngekosthub-mark.png"}
+                    alt="Logo Aktif"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <Input
+                  id="logoUrl"
+                  name="logoUrl"
+                  type="url"
+                  defaultValue={settings?.logoUrl || ""}
+                  placeholder="Kosongkan untuk memakai logo resmi bawaan NgekostHub"
+                />
+              </div>
               <p className="text-xs text-muted-foreground">
-                Gunakan URL gambar publik (PNG/SVG/JPG) dari Supabase Storage atau CDN.
+                Secara bawaan menggunakan logo resmi NgekostHub Palembang (<code>/logo-ngekosthub-mark.png</code>).
               </p>
             </div>
 
@@ -144,22 +154,29 @@ export function PlatformSettingsForm({
           {/* Preview Singkat */}
           <div className="rounded-xl border bg-muted/30 p-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center text-white shadow-xs"
-                style={{
-                  backgroundColor: /^#[0-9a-fA-F]{6}$/.test(accentColor)
-                    ? accentColor
-                    : "#059669",
-                }}
-              >
-                <Building2 className="h-4 w-4" />
+              <div className="h-10 w-10 rounded-xl bg-white dark:bg-white/95 p-1 flex items-center justify-center shadow-xs ring-1 ring-border/60">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={settings?.logoUrl || "/logo-ngekosthub-mark.png"}
+                  alt="Logo Pratinjau"
+                  className="h-full w-full object-contain"
+                />
               </div>
               <div>
-                <p className="text-sm font-bold">{settings?.platformName || "NgekostHub"}</p>
-                <p className="text-xs text-muted-foreground">Pratinjau warna ikon identitas</p>
+                <p className="text-sm font-bold">{settings?.platformName || "NgekostHub Palembang"}</p>
+                <p className="text-xs text-muted-foreground">Pratinjau logo &amp; warna aksen identitas</p>
               </div>
             </div>
-            <span className="text-xs font-mono text-muted-foreground">{accentColor}</span>
+            <span
+              className="text-xs font-mono px-2.5 py-1 rounded-md text-white font-semibold"
+              style={{
+                backgroundColor: /^#[0-9a-fA-F]{6}$/.test(accentColor)
+                  ? accentColor
+                  : "#059669",
+              }}
+            >
+              {accentColor}
+            </span>
           </div>
         </CardContent>
 

@@ -15,9 +15,14 @@ export function LandingFooter() {
           
           {/* Brand Info */}
           <div className="md:col-span-2 space-y-3">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs">
-                <Building2 className="h-4 w-4" />
+            <Link href="/" className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-white dark:bg-white/95 p-1 flex items-center justify-center shadow-xs ring-1 ring-border/60 shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-ngekosthub-mark.png"
+                  alt="Logo NgekostHub Palembang"
+                  className="h-full w-full object-contain"
+                />
               </div>
               <span className="font-bold text-sm tracking-tight text-foreground">
                 NgekostHub Palembang — Platform Kost Kota Palembang

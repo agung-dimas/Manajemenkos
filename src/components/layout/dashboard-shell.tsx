@@ -52,8 +52,13 @@ export function DashboardShell({
           >
             {!sidebarCollapsed && (
               <div className="flex items-center gap-2 min-w-0">
-                <div className="h-7 w-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                  <Building2 className="h-4 w-4" />
+                <div className="h-8 w-8 rounded-lg bg-white dark:bg-white/95 p-0.5 flex items-center justify-center ring-1 ring-border/60 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/logo-ngekosthub-mark.png"
+                    alt="Logo NgekostHub"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
                 <span className="font-bold text-sm lg:text-base truncate" title={kostName}>
                   {kostName}

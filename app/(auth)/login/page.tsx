@@ -48,14 +48,17 @@ function LoginFormContent() {
 
         <Card className="w-full shadow-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
           <CardHeader className="space-y-3 text-center pb-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/20">
-              <Building2 className="h-6 w-6" />
+            <div className="mx-auto inline-flex items-center justify-center rounded-2xl bg-white dark:bg-white/95 px-4 py-2.5 shadow-xs ring-1 ring-zinc-200/70">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-ngekosthub.png"
+                alt="NgekostHub Palembang"
+                className="h-24 w-auto object-contain"
+              />
             </div>
             <div className="space-y-1">
-              <CardTitle className="text-2xl font-extrabold tracking-tight">
-                <span className="bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent">
-                  MASUK KE NGEKOSTHUB
-                </span>
+              <CardTitle className="text-xl font-extrabold tracking-tight text-foreground">
+                Masuk ke Akun Anda
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm text-muted-foreground">
                 Masuk sebagai Pencari/Penyewa Kos atau Pengelola Kos

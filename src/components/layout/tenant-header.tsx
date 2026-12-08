@@ -41,8 +41,16 @@ export function TenantHeader({
         </SheetTrigger>
         <SheetContent side="left" className="sm:max-w-xs p-0">
           <SheetTitle className="sr-only">Menu Navigasi</SheetTitle>
-          <div className="flex h-16 items-center px-6 border-b">
-            <span className="font-bold text-lg text-primary">Portal Penghuni</span>
+          <div className="flex h-16 items-center gap-2.5 px-6 border-b">
+            <div className="h-8 w-8 rounded-lg bg-white dark:bg-white/95 p-0.5 flex items-center justify-center ring-1 ring-border/60 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-ngekosthub-mark.png"
+                alt="Logo NgekostHub Palembang"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <span className="font-bold text-lg text-primary truncate">Portal Penghuni</span>
           </div>
           <TenantSidebar />
         </SheetContent>

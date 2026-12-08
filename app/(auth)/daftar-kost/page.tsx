@@ -200,15 +200,29 @@ export default function DaftarKostPage() {
   return (
     <div className="relative min-h-screen w-full bg-gradient-to-br from-emerald-50/60 via-background to-sky-50/40 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 py-8 sm:py-12 px-4">
       <div className="max-w-3xl mx-auto space-y-6">
-        {/* Top Navigation */}
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Kembali ke Beranda
-          </Link>
+        {/* Top Navigation & Brand */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Beranda
+            </Link>
+            <span className="text-border hidden sm:inline">|</span>
+            <Link href="/" className="hidden sm:inline-flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-white dark:bg-white/95 p-0.5 flex items-center justify-center ring-1 ring-border/60 shadow-2xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-ngekosthub-mark.png"
+                  alt="Logo NgekostHub Palembang"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <span className="text-sm font-bold text-foreground">NgekostHub Palembang</span>
+            </Link>
+          </div>
           <Link
             href="/login"
             className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"

@@ -60,20 +60,14 @@ export function SuperAdminShell({
           >
             {!sidebarCollapsed && (
               <div className="flex items-center gap-2.5 min-w-0">
-                {logoUrl ? (
+                <div className="h-8 w-8 rounded-lg bg-white dark:bg-white/95 p-0.5 flex items-center justify-center ring-1 ring-border/60 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={logoUrl}
+                    src={logoUrl || "/logo-ngekosthub-mark.png"}
                     alt={platformName}
-                    className="h-7 w-7 rounded-lg object-cover shrink-0"
+                    className="h-full w-full object-contain"
                   />
-                ) : (
-                  <div
-                    className="h-7 w-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: accentColor }}
-                  >
-                    <Building2 className="h-4 w-4" />
-                  </div>
-                )}
+                </div>
                 <div className="min-w-0">
                   <p className="font-bold text-sm lg:text-base truncate" title={platformName}>
                     {platformName}
@@ -131,20 +125,14 @@ export function SuperAdminShell({
             <SheetContent side="left" className="sm:max-w-xs p-0">
               <SheetTitle className="sr-only">Menu Super Admin</SheetTitle>
               <div className="flex h-16 items-center gap-2.5 px-6 border-b">
-                {logoUrl ? (
+                <div className="h-8 w-8 rounded-lg bg-white dark:bg-white/95 p-0.5 flex items-center justify-center ring-1 ring-border/60 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={logoUrl}
+                    src={logoUrl || "/logo-ngekosthub-mark.png"}
                     alt={platformName}
-                    className="h-7 w-7 rounded-lg object-cover shrink-0"
+                    className="h-full w-full object-contain"
                   />
-                ) : (
-                  <div
-                    className="h-7 w-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: accentColor }}
-                  >
-                    <Building2 className="h-4 w-4" />
-                  </div>
-                )}
+                </div>
                 <div className="min-w-0">
                   <span className="font-bold text-base truncate block">{platformName}</span>
                   <span className="text-[11px] text-muted-foreground block">Super Admin</span>
