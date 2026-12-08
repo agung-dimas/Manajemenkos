@@ -48,6 +48,11 @@ export function LandingFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/peta-kost" className="hover:text-foreground transition-colors">
+                  Peta Persebaran Kos Palembang
+                </Link>
+              </li>
+              <li>
                 <Link href="/daftar-kost" className="hover:text-foreground transition-colors text-emerald-600 dark:text-emerald-400 font-semibold">
                   Daftarkan Kost Anda (Gratis)
                 </Link>

@@ -7,6 +7,7 @@ import {
   Building2,
   CreditCard,
   LayoutDashboard,
+  MapPin,
   RotateCcw,
   Settings,
   Users,
@@ -26,6 +27,7 @@ const navGroups = [
     label: "Manajemen SaaS & Mitra",
     items: [
       { title: "Lokasi & Langganan", href: "/super-admin/subscriptions", icon: Building2 },
+      { title: "Peta Kos Palembang", href: "/super-admin/peta-kost", icon: MapPin },
       { title: "Pembatalan & Refund", href: "/super-admin/refunds", icon: RotateCcw },
       { title: "Pencairan Dana Mitra", href: "/super-admin/pencairan", icon: Wallet },
       { title: "Paket SaaS", href: "/super-admin/plans", icon: CreditCard },

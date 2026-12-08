@@ -34,6 +34,7 @@ import {
   RotateCcw,
   HelpCircle,
   ShieldCheck,
+  MapPin,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import type { PublicNavbarSession } from "@/src/lib/public-session-types"
@@ -166,6 +167,15 @@ export function LandingNavbar({
                   >
                     Eksplorasi Kost
                   </a>
+                  <Link
+                    href="/peta-kost"
+                    className={`transition-colors hover:text-foreground hover:underline underline-offset-4 inline-flex items-center gap-1 ${
+                      pathname === "/peta-kost" ? "text-emerald-600 dark:text-emerald-400 font-semibold" : ""
+                    }`}
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>Peta Kos</span>
+                  </Link>
                   <a
                     href="/#mitra-pemilik"
                     className="hover:text-foreground transition-colors hover:underline underline-offset-4"
@@ -197,6 +207,15 @@ export function LandingNavbar({
                   }`}
                 >
                   Eksplorasi Kost
+                </Link>
+                <Link
+                  href="/peta-kost"
+                  className={`transition-colors hover:text-foreground hover:underline underline-offset-4 inline-flex items-center gap-1 ${
+                    pathname === "/peta-kost" ? "text-emerald-600 dark:text-emerald-400 font-semibold" : ""
+                  }`}
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  <span>Peta Kos</span>
                 </Link>
                 <Link
                   href="/tenant/dashboard"
@@ -595,6 +614,14 @@ export function LandingNavbar({
                 </>
               )}
 
+              <Link
+                href="/peta-kost"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-xl hover:bg-muted text-foreground transition-colors flex items-center gap-2"
+              >
+                <MapPin className="h-4 w-4 text-emerald-600" />
+                Peta Persebaran Kos
+              </Link>
               <Link
                 href="/faq"
                 onClick={() => setMobileMenuOpen(false)}

@@ -576,7 +576,18 @@ export function KostMarketplace({ kosts, session = null }: KostMarketplaceProps)
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl text-xs font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 gap-1.5"
+            >
+              <Link href="/peta-kost">
+                <MapPin className="h-3.5 w-3.5" />
+                <span>Buka Peta Kos</span>
+              </Link>
+            </Button>
             <span className="text-xs text-muted-foreground">Urutkan:</span>
             <select
               value={sortBy}
